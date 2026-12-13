@@ -1301,91 +1301,70 @@ export default function VexoraPins() {
   // 2. TELA INICIAL COM PAINEL CENTRALIZADO
   // ==========================================
   if (!isAuthenticated) {
+    const backgroundPins = [...CURATED_BASE_PINS, ...CURATED_BASE_PINS];
+
     return (
-      <div className="relative min-h-screen w-full bg-[#070709] text-white flex flex-col justify-between overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 opacity-25 grid grid-cols-3 sm:grid-cols-5 gap-3 p-3 scale-105">
-          {CURATED_BASE_PINS.map((pin) => (
-            <div
-              key={pin.id}
-              className="rounded-2xl overflow-hidden border border-white/10 bg-white/[0.03]"
-            >
-              <img
-                src={pin.image}
-                alt={pin.title}
-                className="w-full h-44 sm:h-56 object-cover"
-              />
-            </div>
-          ))}
-        </div>
-
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(230,0,35,0.18),rgba(7,7,9,0.92)_72%)]" />
-
-        <div className="relative z-10 flex-1 flex items-center justify-center px-4 py-10">
-          <div className="grid w-full max-w-5xl overflow-hidden rounded-[30px] border border-white/12 bg-[#101014]/90 shadow-[0_30px_100px_rgba(0,0,0,0.8)] backdrop-blur-2xl md:grid-cols-[1.08fr_0.92fr]">
-            <section className="relative flex min-h-[300px] flex-col justify-between overflow-hidden p-7 sm:p-10 text-left">
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgba(230,0,35,0.22),transparent_48%)]" />
-              <div className="relative">
-                <div className="flex items-center gap-3">
-                  <VexoraBrandMark size={44} />
-                  <div>
-                    <p className="text-lg font-bold tracking-tight">
-                      Vexora <span className="text-[#FF2442]">Pins</span>
-                    </p>
-                    <p className="text-[10px] uppercase tracking-[0.24em] text-white/35">Visual discovery</p>
-                  </div>
-                </div>
+      <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#070709] px-4 py-8 text-white">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+          <div
+            className="absolute -left-[12%] top-[-8%] flex w-[124%] gap-3 opacity-35"
+            style={{ animation: reducedMotionPref ? "none" : "vexoraGalleryMove 48s linear infinite" }}
+          >
+            {backgroundPins.map((pin, index) => (
+              <div key={`${pin.id}-top-${index}`} className="h-[34vh] min-h-40 w-44 shrink-0 overflow-hidden rounded-2xl border border-white/10 sm:w-60">
+                <img src={pin.image} alt="" loading="lazy" className="h-full w-full object-cover" />
               </div>
-
-              <div className="relative mt-12 md:mt-16">
-                <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-[#FF667B]">Sua coleção visual</p>
-                <h1 className="max-w-md text-4xl font-semibold leading-[1.08] tracking-tight text-white sm:text-5xl">
-                  Encontre o que <span className="text-[#FF526B]">inspira</span> você.
-                </h1>
-                <p className="mt-4 max-w-sm text-sm leading-6 text-white/55">
-                  Explore referências, organize ideias e crie sua própria coleção de imagens.
-                </p>
-              </div>
-
-              <div className="relative mt-10 flex flex-wrap gap-2">
-                {["Explorar", "Salvar referências", "Criar coleções"].map((item) => (
-                  <span key={item} className="rounded-full border border-white/10 bg-white/[0.045] px-3 py-1.5 text-[11px] text-white/60">
-                    {item}
-                  </span>
-                ))}
-              </div>
-            </section>
-
-            <section className="flex flex-col justify-center border-t border-white/10 bg-black/20 p-7 sm:p-10 md:border-l md:border-t-0">
-              <div className="mb-8">
-                <p className="text-xs font-medium text-[#FF667B]">BEM-VINDO DE VOLTA</p>
-                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">Entre na sua conta</h2>
-                <p className="mt-2 text-sm leading-6 text-white/50">
-                  Conecte seu Discord para acessar seu espaço e suas coleções.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleDiscordLogin}
-                disabled={authLoading}
-                className="group relative w-full overflow-hidden rounded-2xl bg-[#5865F2] px-5 py-4 text-sm font-semibold text-white shadow-[0_12px_32px_rgba(88,101,242,0.25)] transition hover:bg-[#6875FF] active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-3"
-              >
-                <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-                <DiscordGlyph className="relative z-10 h-5 w-5" />
-                <span className="relative z-10">{authLoading ? "Conectando..." : "Continuar com Discord"}</span>
-              </button>
-
-              <div className="mt-5 flex items-center gap-3">
-                <span className="h-px flex-1 bg-white/10" />
-                <span className="text-[10px] uppercase tracking-[0.18em] text-white/30">Acesso seguro</span>
-                <span className="h-px flex-1 bg-white/10" />
-              </div>
-              <p className="mt-5 text-center text-[11px] text-white/35">
-                Developer Hz
-              </p>
-            </section>
+            ))}
           </div>
+          <div
+            className="absolute -right-[12%] bottom-[-7%] flex w-[124%] gap-3 opacity-25"
+            style={{ animation: reducedMotionPref ? "none" : "vexoraGalleryReverse 58s linear infinite" }}
+          >
+            {backgroundPins.slice().reverse().map((pin, index) => (
+              <div key={`${pin.id}-bottom-${index}`} className="h-[32vh] min-h-40 w-44 shrink-0 overflow-hidden rounded-2xl border border-white/10 sm:w-60">
+                <img src={pin.image} alt="" loading="lazy" className="h-full w-full object-cover" />
+              </div>
+            ))}
+          </div>
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(7,7,9,0.52),rgba(7,7,9,0.82)_48%,rgba(7,7,9,0.64))]" />
+          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(230,0,35,0.16),transparent_58%)]" />
         </div>
+
+        <section className="relative z-10 w-full max-w-sm rounded-[28px] border border-white/12 bg-[#101014]/85 p-7 shadow-[0_28px_100px_rgba(0,0,0,0.65)] backdrop-blur-2xl sm:p-8">
+          <div className="mb-8 flex flex-col items-center text-center">
+            <VexoraBrandMark size={54} />
+            <h1 className="mt-4 text-2xl font-semibold tracking-tight">
+              Vexora <span className="text-[#FF2442]">Pins</span>
+            </h1>
+            <p className="mt-1.5 text-sm text-white/50">Inspiração visual, do seu jeito.</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleDiscordLogin}
+            disabled={authLoading}
+            className="group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-[#5865F2] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(88,101,242,0.22)] transition hover:bg-[#6875FF] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+            <DiscordGlyph className="relative z-10 h-5 w-5" />
+            <span className="relative z-10">{authLoading ? "Conectando..." : "Entrar com Discord"}</span>
+          </button>
+          <p className="mt-4 text-center text-[11px] text-white/35">Acesse suas imagens e coleções.</p>
+        </section>
+
+        <style>{`
+          @keyframes vexoraGalleryMove {
+            from { transform: translateX(0); }
+            to { transform: translateX(-50%); }
+          }
+          @keyframes vexoraGalleryReverse {
+            from { transform: translateX(-50%); }
+            to { transform: translateX(0); }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .vexora-gallery-motion { animation: none !important; }
+          }
+        `}</style>
       </div>
     );
   }
