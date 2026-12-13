@@ -1231,7 +1231,14 @@ export default function VexoraPins() {
           Pular
         </button>
 
-        <div className="relative z-10 flex flex-row items-center justify-center gap-3 sm:gap-4 px-4">
+        <button
+        type="button"
+        onClick={finishIntro}
+        className="absolute right-5 top-5 z-20 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-xs text-white/65 transition hover:bg-white/[0.12] hover:text-white"
+      >
+        Pular intro
+      </button>
+      <div className="relative z-10 flex flex-row items-center justify-center gap-3 sm:gap-4 px-4">
           <span
             className="text-lg sm:text-2xl font-semibold tracking-tight text-white/85"
             style={{
@@ -1316,44 +1323,71 @@ export default function VexoraPins() {
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(230,0,35,0.18),rgba(7,7,9,0.92)_72%)]" />
 
         <div className="relative z-10 flex-1 flex items-center justify-center px-4 py-10">
-          <div className="w-full max-w-md rounded-3xl border border-white/12 bg-[#111115]/85 p-7 sm:p-8 shadow-[0_24px_80px_rgba(0,0,0,0.75)] backdrop-blur-2xl text-center">
-            <div className="mx-auto mb-4 flex items-center justify-center gap-2.5">
-              <VexoraBrandMark size={38} />
-              <span className="text-lg font-bold tracking-tight">
-                Vexora <span className="text-[#FF2442]">Pins</span>
-              </span>
-            </div>
+          <div className="grid w-full max-w-5xl overflow-hidden rounded-[30px] border border-white/12 bg-[#101014]/90 shadow-[0_30px_100px_rgba(0,0,0,0.8)] backdrop-blur-2xl md:grid-cols-[1.08fr_0.92fr]">
+            <section className="relative flex min-h-[300px] flex-col justify-between overflow-hidden p-7 sm:p-10 text-left">
+              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_15%,rgba(230,0,35,0.22),transparent_48%)]" />
+              <div className="relative">
+                <div className="flex items-center gap-3">
+                  <VexoraBrandMark size={44} />
+                  <div>
+                    <p className="text-lg font-bold tracking-tight">
+                      Vexora <span className="text-[#FF2442]">Pins</span>
+                    </p>
+                    <p className="text-[10px] uppercase tracking-[0.24em] text-white/35">Visual discovery</p>
+                  </div>
+                </div>
+              </div>
 
-            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
-              Olá.
-            </h1>
+              <div className="relative mt-12 md:mt-16">
+                <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.28em] text-[#FF667B]">Sua coleção visual</p>
+                <h1 className="max-w-md text-4xl font-semibold leading-[1.08] tracking-tight text-white sm:text-5xl">
+                  Encontre o que <span className="text-[#FF526B]">inspira</span> você.
+                </h1>
+                <p className="mt-4 max-w-sm text-sm leading-6 text-white/55">
+                  Explore referências, organize ideias e crie sua própria coleção de imagens.
+                </p>
+              </div>
 
-            <p className="mt-2 text-sm text-white/55">
-              Sua próxima inspiração começa aqui.
-            </p>
+              <div className="relative mt-10 flex flex-wrap gap-2">
+                {["Explorar", "Salvar referências", "Criar coleções"].map((item) => (
+                  <span key={item} className="rounded-full border border-white/10 bg-white/[0.045] px-3 py-1.5 text-[11px] text-white/60">
+                    {item}
+                  </span>
+                ))}
+              </div>
+            </section>
 
-            <button
-              type="button"
-              onClick={handleDiscordLogin}
-              disabled={authLoading}
-              className="group relative mt-6 w-full overflow-hidden rounded-2xl bg-gradient-to-r from-[#FF1E38] via-[#E60023] to-[#9E0018] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_12px_32px_rgba(230,0,35,0.4)] hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60 flex items-center justify-center gap-2.5"
-            >
-              <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent group-hover:translate-x-full transition-transform duration-700" />
-              <DiscordGlyph className="w-5 h-5 relative z-10" />
-              <span className="relative z-10">
-                {authLoading ? "Conectando..." : "Continuar com Discord"}
-              </span>
-            </button>
+            <section className="flex flex-col justify-center border-t border-white/10 bg-black/20 p-7 sm:p-10 md:border-l md:border-t-0">
+              <div className="mb-8">
+                <p className="text-xs font-medium text-[#FF667B]">BEM-VINDO DE VOLTA</p>
+                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-white">Entre na sua conta</h2>
+                <p className="mt-2 text-sm leading-6 text-white/50">
+                  Conecte seu Discord para acessar seu espaço e suas coleções.
+                </p>
+              </div>
 
-            <p className="mt-4 text-[11px] text-white/35">
-              Entre com sua conta Discord para continuar.
-            </p>
+              <button
+                type="button"
+                onClick={handleDiscordLogin}
+                disabled={authLoading}
+                className="group relative w-full overflow-hidden rounded-2xl bg-[#5865F2] px-5 py-4 text-sm font-semibold text-white shadow-[0_12px_32px_rgba(88,101,242,0.25)] transition hover:bg-[#6875FF] active:scale-[0.99] disabled:opacity-60 flex items-center justify-center gap-3"
+              >
+                <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+                <DiscordGlyph className="relative z-10 h-5 w-5" />
+                <span className="relative z-10">{authLoading ? "Conectando..." : "Continuar com Discord"}</span>
+              </button>
+
+              <div className="mt-5 flex items-center gap-3">
+                <span className="h-px flex-1 bg-white/10" />
+                <span className="text-[10px] uppercase tracking-[0.18em] text-white/30">Acesso seguro</span>
+                <span className="h-px flex-1 bg-white/10" />
+              </div>
+              <p className="mt-5 text-center text-[11px] text-white/35">
+                Developer Hz
+              </p>
+            </section>
           </div>
         </div>
-
-        <footer className="relative z-10 pb-5 text-center text-[11px] tracking-wide text-white/35">
-          DEVELOPER HZ
-        </footer>
       </div>
     );
   }
