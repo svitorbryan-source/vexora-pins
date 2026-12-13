@@ -1,779 +1,2523 @@
-import React, { useState, useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { createClient } from "@supabase/supabase-js";
 import {
   Search,
+  Plus,
   Heart,
   Bookmark,
-  LogOut,
-  RotateCcw,
   X,
+  Compass,
+  FolderHeart,
+  User,
+  Sparkles,
+  MessageCircle,
+  Send,
+  Trash2,
   ExternalLink,
-  AlertCircle,
-  Loader2,
   Check,
+  TrendingUp,
+  Clock,
+  Shuffle,
+  SlidersHorizontal,
+  Bell,
+  Settings,
+  Maximize2,
+  Minimize2,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Upload,
+  LogOut,
+  Keyboard,
+  LayoutGrid,
+  Eye,
+  ShieldCheck,
+  RefreshCw,
 } from "lucide-react";
 
-const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || "").trim();
-const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
+// ==========================================
+// SUPABASE CLIENT (ENV + FALLBACK SEGURO)
+// ==========================================
+const envUrl = import.meta.env?.VITE_SUPABASE_URL;
+const envAnon = import.meta.env?.VITE_SUPABASE_ANON_KEY;
+const PIXABAY_API_KEY = import.meta.env?.VITE_PIXABAY_API_KEY || "";
 
-let supabase = null;
-let supabaseInitError = "";
+const supabaseUrl =
+  envUrl && envUrl.startsWith("http")
+    ? envUrl
+    : "https://wcfvafhbbvxykthpxfup.supabase.co";
+const supabaseAnonKey =
+  envAnon && envAnon.length > 20
+    ? envAnon
+    : "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndjZnZhZmhiYnZ4eWt0aHB4ZnVwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjcwNTMxODQsImV4cCI6MjA4MjYyOTE4NH0.zB-6W-q49l6xW8lJ93f1S41uN7B0g3K8A7S1F7Z3K4Q";
 
-try {
-  if (SUPABASE_URL && SUPABASE_ANON_KEY) {
-    supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        flowType: "pkce",
-        autoRefreshToken: true,
-        persistSession: true,
-        detectSessionInUrl: true,
-      },
-    });
-  }
-} catch (err) {
-  supabaseInitError = err?.message || "Erro ao inicializar o cliente Supabase.";
-  console.error("Supabase init error:", err);
-}
+const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+  },
+});
 
-const PINS_DATA = [
-  { id: 1, title: "Editorial Shadow", category: "Moda", author: "Elena Vance", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=80" },
-  { id: 2, title: "Urban Streetwear", category: "Moda", author: "Kai Studio", aspect: "aspect-[2/3]", url: "https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=600&auto=format&fit=crop&q=80" },
-  { id: 3, title: "Runway Silhouette", category: "Moda", author: "Noir Atelier", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1509631179647-0177331693ae?w=600&auto=format&fit=crop&q=80" },
-  { id: 4, title: "Neon Pulse 2099", category: "Cyber", author: "Vex Lab", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1550684848-fac1c5b4e853?w=600&auto=format&fit=crop&q=80" },
-  { id: 5, title: "Liquid Obsidian", category: "Arte", author: "Kuro Render", aspect: "aspect-[1/1]", url: "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&auto=format&fit=crop&q=80" },
-  { id: 6, title: "Minimal Villa", category: "Arquitetura", author: "Studio Nord", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=600&auto=format&fit=crop&q=80" },
-  { id: 7, title: "Midnight GT", category: "Carros", author: "Apex Shots", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1503376780353-7e6692767b70?w=600&auto=format&fit=crop&q=80" },
-  { id: 8, title: "Analog Waves", category: "Tech", author: "Soundcraft", aspect: "aspect-[2/3]", url: "https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600&auto=format&fit=crop&q=80" },
-  { id: 9, title: "Crimson Horizon", category: "Arte", author: "Aura Visuals", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=600&auto=format&fit=crop&q=80" },
-  { id: 10, title: "Misty Valley", category: "Natureza", author: "Liam Frost", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=600&auto=format&fit=crop&q=80" },
-  { id: 11, title: "Alpine Night", category: "Natureza", author: "Mila Sol", aspect: "aspect-[2/3]", url: "https://images.unsplash.com/photo-1519681393784-d120267933ba?w=600&auto=format&fit=crop&q=80" },
-  { id: 12, title: "Chromatic Dust", category: "Arte", author: "Prism Co.", aspect: "aspect-[1/1]", url: "https://images.unsplash.com/photo-1513151233558-d860c5398176?w=600&auto=format&fit=crop&q=80" },
-  { id: 13, title: "Red Runner Drop", category: "Moda", author: "Kicks Vault", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&auto=format&fit=crop&q=80" },
-  { id: 14, title: "Chrono Minimal", category: "Tech", author: "Horology", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=600&auto=format&fit=crop&q=80" },
-  { id: 15, title: "Matte Acoustics", category: "Tech", author: "Mono Gear", aspect: "aspect-[1/1]", url: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=600&auto=format&fit=crop&q=80" },
-  { id: 16, title: "35mm Classic", category: "Tech", author: "Lens Archive", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?w=600&auto=format&fit=crop&q=80" },
-  { id: 17, title: "Ridge Silhouette", category: "Natureza", author: "Owen Peak", aspect: "aspect-[2/3]", url: "https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=600&auto=format&fit=crop&q=80" },
-  { id: 18, title: "Velvet Portrait", category: "Moda", author: "Sora Lens", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=600&auto=format&fit=crop&q=80" },
-  { id: 19, title: "Downtown Lookbook", category: "Moda", author: "Ryu Studio", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=600&auto=format&fit=crop&q=80" },
-  { id: 20, title: "Scarlet Frame", category: "Moda", author: "Vogue Noir", aspect: "aspect-[2/3]", url: "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=600&auto=format&fit=crop&q=80" },
-  { id: 21, title: "Studio Contrast", category: "Moda", author: "Dante Frame", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&auto=format&fit=crop&q=80" },
-  { id: 22, title: "Stage Beams", category: "Cyber", author: "Pulse Live", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=600&auto=format&fit=crop&q=80" },
-  { id: 23, title: "Afterhours Deck", category: "Cyber", author: "Nightshift", aspect: "aspect-[1/1]", url: "https://images.unsplash.com/photo-1470225620780-dba8ba36b745?w=600&auto=format&fit=crop&q=80" },
-  { id: 24, title: "Arena Lights", category: "Cyber", author: "Echo Stage", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=600&auto=format&fit=crop&q=80" },
-  { id: 25, title: "Soft Chiaroscuro", category: "Moda", author: "Clara Voss", aspect: "aspect-[2/3]", url: "https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=600&auto=format&fit=crop&q=80" },
-  { id: 26, title: "Nordic Living", category: "Arquitetura", author: "Form Space", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1504198458649-3128b932f49e?w=600&auto=format&fit=crop&q=80" },
-  { id: 27, title: "Quiet Geometry", category: "Arquitetura", author: "Arch Line", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1513694203232-719a280e022f?w=600&auto=format&fit=crop&q=80" },
-  { id: 28, title: "Obsidian Tower", category: "Arquitetura", author: "Skyline Lab", aspect: "aspect-[2/3]", url: "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=600&auto=format&fit=crop&q=80" },
-  { id: 29, title: "Brutalist Lines", category: "Arquitetura", author: "Concrete Co.", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1479839672679-a46483c0e7c8?w=600&auto=format&fit=crop&q=80" },
-  { id: 30, title: "Glass Pavilion", category: "Arquitetura", author: "Kengo Form", aspect: "aspect-[1/1]", url: "https://images.unsplash.com/photo-1511818966892-d7d671e672a2?w=600&auto=format&fit=crop&q=80" },
-  { id: 31, title: "Dark Coupe", category: "Carros", author: "Track Day", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1494976388531-d1058494cdd8?w=600&auto=format&fit=crop&q=80" },
-  { id: 32, title: "Street Exotic", category: "Carros", author: "Rev Visual", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1552519507-da3b142c6e3d?w=600&auto=format&fit=crop&q=80" },
-  { id: 33, title: "Rosso Corsa", category: "Carros", author: "Modena Lens", aspect: "aspect-[2/3]", url: "https://images.unsplash.com/photo-1583121274602-3e2820c69888?w=600&auto=format&fit=crop&q=80" },
-  { id: 34, title: "Carbon Aero", category: "Carros", author: "Velocity", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1544636331-e26879cd4d9b?w=600&auto=format&fit=crop&q=80" },
-  { id: 35, title: "Night Rider", category: "Carros", author: "Moto Noir", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1558981806-ec527fa84c39?w=600&auto=format&fit=crop&q=80" },
-  { id: 36, title: "Retro Synth", category: "Tech", author: "Cyber Desk", aspect: "aspect-[1/1]", url: "https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=600&auto=format&fit=crop&q=80" },
-  { id: 37, title: "Silicon Macro", category: "Tech", author: "Core Dev", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&auto=format&fit=crop&q=80" },
-  { id: 38, title: "Data Stream", category: "Cyber", author: "Zero One", aspect: "aspect-[2/3]", url: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=600&auto=format&fit=crop&q=80" },
-  { id: 39, title: "Dark Setup", category: "Tech", author: "Desk Culture", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1531297484001-80022131f5a1?w=600&auto=format&fit=crop&q=80" },
-  { id: 40, title: "Terminal Glow", category: "Tech", author: "Dev Hz", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=600&auto=format&fit=crop&q=80" },
-  { id: 41, title: "Baroque Still Life", category: "Arte", author: "Gallery IX", aspect: "aspect-[2/3]", url: "https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?w=600&auto=format&fit=crop&q=80" },
-  { id: 42, title: "Crimson Canvas", category: "Arte", author: "Studio Red", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1549490349-8643362247b5?w=600&auto=format&fit=crop&q=80" },
-  { id: 43, title: "Abstract Fluid", category: "Arte", author: "Ink Lab", aspect: "aspect-[1/1]", url: "https://images.unsplash.com/photo-1541961017774-22349e4a1262?w=600&auto=format&fit=crop&q=80" },
-  { id: 44, title: "Dawn Horizon", category: "Natureza", author: "Aero Drift", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1507608616759-54f48f0af0ee?w=600&auto=format&fit=crop&q=80" },
-  { id: 45, title: "Basalt Coast", category: "Natureza", author: "North Wild", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1519125323398-675f0ddb6308?w=600&auto=format&fit=crop&q=80" },
-  { id: 46, title: "Golden Pine", category: "Natureza", author: "Terra Lens", aspect: "aspect-[2/3]", url: "https://images.unsplash.com/photo-1469474968028-56623f02e42e?w=600&auto=format&fit=crop&q=80" },
-  { id: 47, title: "Mirror Lake", category: "Natureza", author: "Nordic Trail", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=600&auto=format&fit=crop&q=80" },
-  { id: 48, title: "Metropolis Dusk", category: "Arquitetura", author: "Urban Eye", aspect: "aspect-[4/5]", url: "https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=600&auto=format&fit=crop&q=80" },
+const STORAGE_KEY_STATE = "vexora_pins_state_v3_prod";
+const STORAGE_KEY_INTRO_SEEN = "vexora_intro_seen_v3";
+const SUPABASE_BUCKET = "pins";
+
+const CATEGORIES = [
+  "Tudo",
+  "Arquitetura",
+  "Minimalismo",
+  "Cyberpunk",
+  "Natureza",
+  "Moda",
+  "Interiores",
+  "Arte",
+  "Fotografia",
+  "Comunidade",
 ];
 
-const CATEGORIES = ["Todos", "Moda", "Arquitetura", "Carros", "Cyber", "Tech", "Arte", "Natureza"];
+const COLOR_FILTERS = [
+  { id: "all", label: "Todas", hex: null },
+  { id: "crimson", label: "Carmesim", hex: "#E60023" },
+  { id: "obsidian", label: "Obsidiana", hex: "#141416" },
+  { id: "ivory", label: "Marfim", hex: "#F4F1EA" },
+  { id: "cobalt", label: "Cobalto", hex: "#2563EB" },
+  { id: "emerald", label: "Esmeralda", hex: "#10B981" },
+  { id: "amber", label: "Âmbar", hex: "#F59E0B" },
+];
 
-class ErrorBoundary extends React.Component {
-  constructor(props) {
-    super(props);
-    this.state = { hasError: false, message: "" };
-  }
+const TRENDING_TAGS = [
+  "neon street",
+  "minimalist interior",
+  "brutalist architecture",
+  "misty forest",
+  "streetwear editorial",
+  "abstract glass",
+  "tokyo night",
+  "nordic living room",
+];
 
-  static getDerivedStateFromError(error) {
-    return {
-      hasError: true,
-      message: error?.message || "Erro inesperado ao renderizar a página.",
-    };
-  }
+const CATEGORY_QUERIES = {
+  Tudo: "aesthetic photography architecture minimalist neon nature",
+  Arquitetura: "modern architecture brutalist building",
+  Minimalismo: "minimalist aesthetic clean design",
+  Cyberpunk: "cyberpunk neon night city",
+  Natureza: "misty forest mountain landscape",
+  Moda: "fashion editorial street style",
+  Interiores: "modern interior design aesthetic",
+  Arte: "abstract art digital painting",
+  Fotografia: "cinematic photography portrait light",
+};
 
-  componentDidCatch(error) {
-    console.error("Vexora Pins runtime error:", error);
-  }
+const ASPECT_CLASSES = [
+  "aspect-[3/4]",
+  "aspect-[2/3]",
+  "aspect-[4/5]",
+  "aspect-square",
+];
 
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen bg-[#080808] text-white flex items-center justify-center p-6">
-          <div className="max-w-md w-full rounded-2xl bg-[#111] border border-[#E60023]/40 p-6 space-y-3">
-            <h2 className="text-lg font-bold text-[#ff4d67]">Erro no Vexora Pins</h2>
-            <p className="text-sm text-neutral-300 break-words">{this.state.message}</p>
-            <button
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 rounded-xl bg-[#E60023] text-white text-sm font-semibold cursor-pointer"
-            >
-              Recarregar
-            </button>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
+const CURATED_BASE_PINS = [
+  {
+    id: "curated-1",
+    title: "Silêncio em Concreto & Luz",
+    category: "Arquitetura",
+    aspect: "aspect-[3/4]",
+    color: "#F4F1EA",
+    colorTag: "ivory",
+    likes: 412,
+    image:
+      "https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=900&q=80",
+    author: "Studio Vex",
+    authorHandle: "@studiovex",
+    description: "Estudo de geometria brutalista com incidência solar lateral no fim da tarde.",
+    tags: ["arquitetura", "concreto", "luz", "minimal"],
+    trendingScore: 98,
+    createdAt: 1734000100000,
+    source: "curated",
+  },
+  {
+    id: "curated-2",
+    title: "Neon Shinjuku Midnight",
+    category: "Cyberpunk",
+    aspect: "aspect-[2/3]",
+    color: "#E60023",
+    colorTag: "crimson",
+    likes: 890,
+    image:
+      "https://images.unsplash.com/photo-1542051841857-5f90071e7989?auto=format&fit=crop&w=900&q=80",
+    author: "Kenji Sato",
+    authorHandle: "@kenjisato",
+    description: "Reflexos úmidos e tipografia luminosa sob chuva fina em Tóquio.",
+    tags: ["cyberpunk", "tokyo", "neon", "noite"],
+    trendingScore: 99,
+    createdAt: 1734000200000,
+    source: "curated",
+  },
+  {
+    id: "curated-3",
+    title: "Névoa na Serra Escura",
+    category: "Natureza",
+    aspect: "aspect-[3/4]",
+    color: "#141416",
+    colorTag: "obsidian",
+    likes: 534,
+    image:
+      "https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=900&q=80",
+    author: "Clara Mendes",
+    authorHandle: "@claramendes",
+    description: "Pinheiros densos envoltos em névoa fria ao amanhecer.",
+    tags: ["natureza", "floresta", "nevoa", "atmosfera"],
+    trendingScore: 92,
+    createdAt: 1734000300000,
+    source: "curated",
+  },
+  {
+    id: "curated-4",
+    title: "Sala Esculpida em Sombra",
+    category: "Interiores",
+    aspect: "aspect-[4/5]",
+    color: "#141416",
+    colorTag: "obsidian",
+    likes: 621,
+    image:
+      "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=80",
+    author: "Nadia Alencar",
+    authorHandle: "@nadiaalencar",
+    description: "Ambiente residencial com linhas limpas, madeira escura e iluminação indireta.",
+    tags: ["interiores", "design", "casa", "sombra"],
+    trendingScore: 95,
+    createdAt: 1734000400000,
+    source: "curated",
+  },
+  {
+    id: "curated-5",
+    title: "Editorial Carmesim & Movimento",
+    category: "Moda",
+    aspect: "aspect-[2/3]",
+    color: "#E60023",
+    colorTag: "crimson",
+    likes: 745,
+    image:
+      "https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=900&q=80",
+    author: "Lucca Ferraz",
+    authorHandle: "@luccaferraz",
+    description: "Alfaiataria contemporânea com contraste forte e pose editorial.",
+    tags: ["moda", "editorial", "estilo", "vermelho"],
+    trendingScore: 96,
+    createdAt: 1734000500000,
+    source: "curated",
+  },
+  {
+    id: "curated-6",
+    title: "Vazio Branco & Escultura",
+    category: "Minimalismo",
+    aspect: "aspect-square",
+    color: "#F4F1EA",
+    colorTag: "ivory",
+    likes: 318,
+    image:
+      "https://images.unsplash.com/photo-1507652313519-d4e9174996dd?auto=format&fit=crop&w=900&q=80",
+    author: "Helena Costa",
+    authorHandle: "@helenacosta",
+    description: "Composição limpa focada em espaço negativo e textura suave.",
+    tags: ["minimalismo", "branco", "clean", "arte"],
+    trendingScore: 87,
+    createdAt: 1734000600000,
+    source: "curated",
+  },
+];
+
+function classifyColorTag(hex) {
+  if (!hex) return "obsidian";
+  const clean = hex.replace("#", "").toLowerCase();
+  if (clean.length !== 6) return "obsidian";
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  if (max < 75) return "obsidian";
+  if (min > 205 && max - min < 35) return "ivory";
+  if (r > 180 && g < 95 && b < 110) return "crimson";
+  if (b > r + 35 && b > g + 20) return "cobalt";
+  if (g > r + 25 && g > b + 15) return "emerald";
+  if (r > 180 && g > 120 && b < 90) return "amber";
+  return "obsidian";
 }
 
-function VexoraLogo({ size = 40 }) {
+function mapPixabayPhoto(hit, index, categoryLabel = "Fotografia") {
+  const aspect = ASPECT_CLASSES[index % ASPECT_CLASSES.length];
+  const rawTags = typeof hit.tags === "string" ? hit.tags : "";
+  const tagList = rawTags
+    .split(",")
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean)
+    .slice(0, 4);
+
+  const authorName = hit.user || "Pixabay Creator";
+  const cleanHandle =
+    "@" +
+    authorName
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "")
+      .slice(0, 14) || "@creator";
+
+  const titleBase =
+    tagList.length > 0
+      ? tagList
+          .slice(0, 2)
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(" • ")
+      : `${categoryLabel} #${hit.id}`;
+
+  const colorHex = index % 5 === 0 ? "#E60023" : index % 3 === 0 ? "#F4F1EA" : "#141416";
+
+  return {
+    id: `px-${hit.id}`,
+    title: titleBase,
+    category: categoryLabel,
+    aspect,
+    color: colorHex,
+    colorTag: classifyColorTag(colorHex),
+    likes: Number(hit.likes || 40 + (index * 17) % 400),
+    image: hit.largeImageURL || hit.webformatURL,
+    previewImage: hit.webformatURL || hit.largeImageURL,
+    author: authorName,
+    authorHandle: cleanHandle,
+    authorAvatar: hit.userImageURL || "",
+    description:
+      tagList.length > 0
+        ? `Curadoria ao vivo via Pixabay • Tags: ${tagList.join(", ")}.`
+        : "Fotografia real carregada ao vivo pela integração Pixabay.",
+    tags: tagList.length > 0 ? tagList : [categoryLabel.toLowerCase(), "pixabay", "hd"],
+    trendingScore: 75 + ((Number(hit.views || 1000) % 25)),
+    createdAt: Date.now() - index * 180000,
+    source: "pixabay",
+    externalUrl: hit.pageURL || "",
+  };
+}
+
+function mapSupabasePin(row) {
+  return {
+    id: String(row.id),
+    userId: row.user_id,
+    title: row.title || "Pin da Comunidade",
+    category: row.category || "Comunidade",
+    aspect: row.aspect_ratio || "aspect-[3/4]",
+    color: row.dominant_color || "#E60023",
+    colorTag: classifyColorTag(row.dominant_color || "#E60023"),
+    likes: 1,
+    image: row.image_url,
+    author: row.author_name || "Criador Vexora",
+    authorHandle:
+      "@" +
+      String(row.author_name || "criador")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "")
+        .slice(0, 14),
+    authorAvatar: row.author_avatar || "",
+    description: row.description || "Publicado na comunidade Vexora Pins.",
+    tags: Array.isArray(row.tags) && row.tags.length > 0 ? row.tags : ["comunidade", "vexora"],
+    trendingScore: 97,
+    createdAt: row.created_at ? new Date(row.created_at).getTime() : Date.now(),
+    source: "supabase",
+  };
+}
+
+function VexoraBrandMark({ size = 44, className = "" }) {
   return (
     <div
       style={{ width: size, height: size }}
-      className="relative flex items-center justify-center rounded-xl bg-gradient-to-br from-[#E60023] to-[#8B0015] shadow-[0_0_28px_rgba(230,0,35,0.45)] ring-1 ring-white/15 shrink-0"
+      className={`relative flex items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF1E38] via-[#E60023] to-[#7A0012] shadow-[0_10px_30px_rgba(230,0,35,0.45)] border border-white/15 shrink-0 select-none ${className}`}
     >
       <svg
-        width={size * 0.56}
-        height={size * 0.56}
-        viewBox="0 0 24 24"
+        viewBox="0 0 36 36"
+        className="w-[58%] h-[58%] text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]"
         fill="none"
-        xmlns="http://www.w3.org/2000/svg"
       >
         <path
-          d="M4.5 5.5L12 19.5L19.5 5.5H15.4L12 12.6L8.6 5.5H4.5Z"
-          fill="#FFFFFF"
+          d="M8.2 9.2L18 27.6L27.8 9.2"
+          stroke="currentColor"
+          strokeWidth="3.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         />
-        <circle cx="12" cy="5.5" r="2" fill="#FFFFFF" fillOpacity="0.9" />
+        <circle cx="18" cy="10.2" r="2.5" fill="currentColor" />
       </svg>
     </div>
   );
 }
 
-function DiscordIcon({ className = "w-5 h-5" }) {
+function DiscordGlyph({ className = "w-5 h-5" }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="currentColor">
-      <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
+    <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+      <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
     </svg>
   );
 }
 
-function MasonryBackground() {
-  const columns = useMemo(() => {
-    const cols = [[], [], [], [], [], []];
-    PINS_DATA.forEach((pin, index) => {
-      cols[index % 6].push(pin);
-    });
-    return cols;
-  }, []);
-
-  return (
-    <div className="fixed inset-0 overflow-hidden pointer-events-none select-none bg-[#080808]">
-      <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4 px-3 sm:px-4 h-full opacity-55">
-        {columns.map((col, colIndex) => {
-          const isEven = colIndex % 2 === 0;
-          const visibilityClass =
-            colIndex === 3
-              ? "hidden sm:flex"
-              : colIndex >= 4
-              ? "hidden lg:flex"
-              : "flex";
-
-          return (
-            <div key={colIndex} className={`${visibilityClass} flex-col overflow-hidden`}>
-              <div
-                className={`flex flex-col gap-3 sm:gap-4 ${
-                  isEven ? "vexora-scroll-up" : "vexora-scroll-down"
-                }`}
-                style={{ animationDuration: `${42 + colIndex * 6}s` }}
-              >
-                {[...col, ...col].map((pin, idx) => (
-                  <div
-                    key={`${pin.id}-${idx}`}
-                    className={`relative w-full ${pin.aspect} rounded-2xl overflow-hidden bg-neutral-900 border border-white/[0.06] shrink-0`}
-                  >
-                    <img
-                      src={pin.url}
-                      alt={pin.title}
-                      loading="lazy"
-                      className="w-full h-full object-cover brightness-90"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="absolute inset-0 bg-gradient-to-b from-[#080808]/90 via-[#080808]/55 to-[#080808]/95" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(230,0,35,0.14)_0%,rgba(8,8,8,0.88)_65%,#080808_100%)]" />
-    </div>
-  );
+function loadLocalState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_STATE);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
-function CinematicIntro({ onComplete }) {
-  const [stage, setStage] = useState("enter");
-  const onCompleteRef = useRef(onComplete);
-  onCompleteRef.current = onComplete;
+export default function VexoraPins() {
+  const savedLocal = useMemo(() => loadLocalState(), []);
+
+  // 1. Intro + Tela inicial (preservados)
+  const [introDone, setIntroDone] = useState(() => {
+    try {
+      return sessionStorage.getItem(STORAGE_KEY_INTRO_SEEN) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [introExiting, setIntroExiting] = useState(false);
+
+  // 2. Autenticação & Usuário
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [guestMode, setGuestMode] = useState(() => Boolean(savedLocal?.guestMode));
+
+  // 3. Dados ao vivo (Supabase + Pixabay + Curadoria base)
+  const [communityPins, setCommunityPins] = useState([]);
+  const [pixabayPins, setPixabayPins] = useState([]);
+  const [pixabayPage, setPixabayPage] = useState(1);
+  const [pixabayLoading, setPixabayLoading] = useState(false);
+  const [pixabayHasMore, setPixabayHasMore] = useState(true);
+  const [syncingCloud, setSyncingCloud] = useState(false);
+
+  const [savedIds, setSavedIds] = useState(() => savedLocal?.savedIds || ["curated-2"]);
+  const [savedPinSnapshots, setSavedPinSnapshots] = useState(
+    () => savedLocal?.savedPinSnapshots || {}
+  );
+  const [likedIds, setLikedIds] = useState(() => savedLocal?.likedIds || ["curated-1"]);
+  const [boards, setBoards] = useState(
+    () =>
+      savedLocal?.boards || [
+        { id: "board-inspo", name: "Inspirações Visuais", pins: ["curated-2"] },
+        { id: "board-setup", name: "Estética & Luz", pins: [] },
+      ]
+  );
+  const [commentsByPin, setCommentsByPin] = useState(
+    () =>
+      savedLocal?.commentsByPin || {
+        "curated-2": [
+          {
+            id: "c-1",
+            author: "Clara Mendes",
+            text: "A iluminação e o contraste desse enquadramento estão impecáveis.",
+            time: "há 12 min",
+          },
+        ],
+      }
+  );
+  const [notifications, setNotifications] = useState(
+    () =>
+      savedLocal?.notifications || [
+        {
+          id: "n-1",
+          text: "Vexora Pins conectado ao Pixabay e Supabase.",
+          time: "agora",
+          unread: true,
+        },
+      ]
+  );
+
+  // 4. Navegação, filtros & UI
+  const [activeTab, setActiveTab] = useState("home");
+  const [selectedCategory, setSelectedCategory] = useState("Tudo");
+  const [selectedColor, setSelectedColor] = useState("all");
+  const [sortMode, setSortMode] = useState("for_you");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [searchHistory, setSearchHistory] = useState(
+    () => savedLocal?.searchHistory || ["neon street", "arquitetura", "minimalismo"]
+  );
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [gridDensity, setGridDensity] = useState(() => savedLocal?.gridDensity || "comfortable");
+  const [showCaptions, setShowCaptions] = useState(() => savedLocal?.showCaptions ?? true);
+  const [reducedMotionPref, setReducedMotionPref] = useState(
+    () => savedLocal?.reducedMotionPref ?? false
+  );
+
+  // 5. Modais & interações
+  const [activePin, setActivePin] = useState(null);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [heartBurstPinId, setHeartBurstPinId] = useState(null);
+  const [newCommentText, setNewCommentText] = useState("");
+  const [newBoardName, setNewBoardName] = useState("");
+  const [selectedBoardId, setSelectedBoardId] = useState("board-inspo");
+
+  // 6. Formulário de criação (upload real para Supabase Storage)
+  const [newTitle, setNewTitle] = useState("");
+  const [newCategory, setNewCategory] = useState("Comunidade");
+  const [newAspect, setNewAspect] = useState("aspect-[3/4]");
+  const [newColor, setNewColor] = useState("#E60023");
+  const [newDescription, setNewDescription] = useState("");
+  const [newTags, setNewTags] = useState("");
+  const [newImageUrl, setNewImageUrl] = useState("");
+  const [uploadedFile, setUploadedFile] = useState(null);
+  const [uploadPreview, setUploadPreview] = useState("");
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+  const [creatingPin, setCreatingPin] = useState(false);
+
+  // 7. Perfil editável
+  const [profileName, setProfileName] = useState(
+    () => savedLocal?.profileName || "Criador Vexora"
+  );
+  const [profileBio, setProfileBio] = useState(
+    () =>
+      savedLocal?.profileBio ||
+      "Curadoria visual, estética sombria com contraste carmesim e direção de arte."
+  );
+
+  const searchInputRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const loadMoreRef = useRef(null);
+
+  const showToast = useCallback((message, type = "default") => {
+    setToast({ id: Date.now() + Math.random(), message, type });
+  }, []);
 
   useEffect(() => {
-    const t1 = setTimeout(() => setStage("hold"), 100);
-    const t2 = setTimeout(() => setStage("exit"), 2600);
-    const t3 = setTimeout(() => onCompleteRef.current?.(), 3300);
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 2800);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
-    };
+  // Intro cinematográfica
+  const finishIntro = useCallback(() => {
+    setIntroExiting(true);
+    try {
+      sessionStorage.setItem(STORAGE_KEY_INTRO_SEEN, "1");
+    } catch {
+      // ignora erro de storage
+    }
+    setTimeout(() => {
+      setIntroDone(true);
+      setIntroExiting(false);
+    }, 520);
   }, []);
 
-  return (
-    <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-[#080808] transition-opacity duration-700 ${
-        stage === "exit" ? "opacity-0 pointer-events-none" : "opacity-100"
-      }`}
-    >
-      <div className="absolute w-[460px] h-[460px] rounded-full bg-[#E60023]/15 blur-[130px] pointer-events-none" />
+  useEffect(() => {
+    if (introDone) return;
+    const timer = setTimeout(() => {
+      finishIntro();
+    }, 2600);
+    return () => clearTimeout(timer);
+  }, [introDone, finishIntro]);
 
-      <div className="relative z-10 flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-10 px-6">
-        <div
-          className={`flex items-center gap-4 transition-all duration-1000 ease-out ${
-            stage === "enter"
-              ? "opacity-0 -translate-x-8"
-              : "opacity-100 translate-x-0"
-          }`}
-        >
-          <VexoraLogo size={54} />
-          <div className="flex flex-col">
-            <span className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              Vexora <span className="text-[#E60023]">Pins</span>
-            </span>
-            <span className="text-[11px] uppercase tracking-[0.28em] text-neutral-400">
-              Visual Archive
-            </span>
-          </div>
-        </div>
+  // Debounce da busca
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedQuery(searchQuery.trim());
+    }, 340);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
 
-        <div
-          className={`hidden sm:block w-px bg-gradient-to-b from-transparent via-[#E60023]/70 to-transparent transition-all duration-1000 delay-200 ${
-            stage === "enter" ? "h-0 opacity-0" : "h-16 opacity-100"
-          }`}
-        />
-        <div
-          className={`sm:hidden h-px bg-gradient-to-r from-transparent via-[#E60023]/70 to-transparent transition-all duration-1000 delay-200 ${
-            stage === "enter" ? "w-0 opacity-0" : "w-28 opacity-100"
-          }`}
-        />
+  // Carregar dados do Supabase (pins da comunidade + dados do usuário)
+  const fetchSupabasePins = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from("pins")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(40);
+      if (!error && Array.isArray(data)) {
+        setCommunityPins(data.map(mapSupabasePin));
+      }
+    } catch {
+      // mantém estado local se offline
+    }
+  }, []);
 
-        <div
-          className={`flex flex-col items-center sm:items-start transition-all duration-1000 delay-300 ease-out ${
-            stage === "enter"
-              ? "opacity-0 translate-x-8"
-              : "opacity-100 translate-x-0"
-          }`}
-        >
-          <span className="text-3xl sm:text-4xl font-light tracking-[0.18em] uppercase text-white/95">
-            Welcome
-          </span>
-          <span className="text-xs tracking-[0.25em] uppercase text-neutral-500 mt-1">
-            Curated Inspiration
-          </span>
-        </div>
-      </div>
+  const syncUserSupabaseData = useCallback(async (userId) => {
+    if (!userId) return;
+    setSyncingCloud(true);
+    try {
+      const [savedRes, likesRes, boardsRes, profileRes] = await Promise.all([
+        supabase.from("saved_pins").select("*").eq("user_id", userId),
+        supabase.from("pin_likes").select("*").eq("user_id", userId),
+        supabase.from("boards").select("*").eq("user_id", userId).order("created_at", { ascending: true }),
+        supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+      ]);
 
-      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-40 h-[2px] bg-white/10 rounded-full overflow-hidden">
-        <div className="h-full bg-gradient-to-r from-[#8B0015] via-[#E60023] to-[#ff4d67] vexora-intro-bar" />
-      </div>
-    </div>
-  );
-}
+      if (!savedRes.error && Array.isArray(savedRes.data) && savedRes.data.length > 0) {
+        const ids = savedRes.data.map((r) => String(r.pin_id));
+        const snaps = {};
+        savedRes.data.forEach((r) => {
+          if (r.pin_data) snaps[String(r.pin_id)] = r.pin_data;
+        });
+        setSavedIds(ids);
+        setSavedPinSnapshots((prev) => ({ ...prev, ...snaps }));
+      }
 
-function AuthenticatedFeed({ session, onSignOut }) {
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("Todos");
-  const [savedIds, setSavedIds] = useState([]);
-  const [likedIds, setLikedIds] = useState([]);
-  const [onlySaved, setOnlySaved] = useState(false);
-  const [selectedPin, setSelectedPin] = useState(null);
+      if (!likesRes.error && Array.isArray(likesRes.data) && likesRes.data.length > 0) {
+        setLikedIds(likesRes.data.map((r) => String(r.pin_id)));
+      }
 
-  const user = session?.user;
-  const meta = user?.user_metadata || {};
-  const displayName =
-    meta.full_name ||
-    meta.name ||
-    meta.custom_claims?.global_name ||
-    user?.email ||
-    "Membro Vexora";
-  const avatarUrl = meta.avatar_url || meta.picture || "";
-
-  const filteredPins = useMemo(() => {
-    return PINS_DATA.filter((pin) => {
-      if (onlySaved && !savedIds.includes(pin.id)) return false;
-      if (category !== "Todos" && pin.category !== category) return false;
-      if (search.trim()) {
-        const q = search.toLowerCase();
-        return (
-          pin.title.toLowerCase().includes(q) ||
-          pin.category.toLowerCase().includes(q) ||
-          pin.author.toLowerCase().includes(q)
+      if (!boardsRes.error && Array.isArray(boardsRes.data) && boardsRes.data.length > 0) {
+        setBoards(
+          boardsRes.data.map((b) => ({
+            id: b.id,
+            name: b.name,
+            pins: [],
+          }))
         );
       }
-      return true;
-    });
-  }, [search, category, onlySaved, savedIds]);
 
-  const toggleSave = (id, e) => {
-    e?.stopPropagation();
-    setSavedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  const toggleLike = (id, e) => {
-    e?.stopPropagation();
-    setLikedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
-
-  return (
-    <div className="min-h-screen bg-[#080808] text-white flex flex-col">
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#080808]/85 backdrop-blur-xl">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 shrink-0">
-            <VexoraLogo size={34} />
-            <span className="font-bold tracking-tight text-lg hidden sm:inline">
-              Vexora <span className="text-[#E60023]">Pins</span>
-            </span>
-          </div>
-
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-neutral-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar pins, estilos ou criadores..."
-              className="w-full h-10 pl-10 pr-4 rounded-full bg-white/[0.06] border border-white/[0.08] text-sm text-white placeholder:text-neutral-500 focus:outline-none focus:border-[#E60023]/70 transition"
-            />
-          </div>
-
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-            <button
-              onClick={() => setOnlySaved((v) => !v)}
-              className={`h-9 px-3.5 rounded-full text-xs font-medium flex items-center gap-1.5 border transition cursor-pointer ${
-                onlySaved
-                  ? "bg-[#E60023] border-[#E60023] text-white"
-                  : "bg-white/[0.05] border-white/[0.08] text-neutral-300 hover:bg-white/[0.1]"
-              }`}
-            >
-              <Bookmark className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Salvos</span>
-              {savedIds.length > 0 && <span>({savedIds.length})</span>}
-            </button>
-
-            <div className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full bg-white/[0.05] border border-white/[0.08]">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={displayName}
-                  className="w-7 h-7 rounded-full object-cover"
-                />
-              ) : (
-                <div className="w-7 h-7 rounded-full bg-[#E60023] flex items-center justify-center text-xs font-bold">
-                  {displayName.charAt(0).toUpperCase()}
-                </div>
-              )}
-              <span className="text-xs font-medium text-neutral-200 max-w-[100px] truncate hidden md:inline">
-                {displayName}
-              </span>
-            </div>
-
-            <button
-              onClick={onSignOut}
-              title="Sair"
-              className="h-9 w-9 rounded-full bg-white/[0.05] border border-white/[0.08] flex items-center justify-center text-neutral-400 hover:text-white hover:border-[#E60023]/60 transition cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
-          {CATEGORIES.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition cursor-pointer ${
-                category === cat
-                  ? "bg-[#E60023] text-white shadow-[0_0_16px_rgba(230,0,35,0.4)]"
-                  : "bg-white/[0.05] text-neutral-400 hover:text-white hover:bg-white/[0.1]"
-              }`}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
-        {filteredPins.length === 0 ? (
-          <div className="py-24 text-center text-neutral-500">
-            <p className="text-sm">Nenhum pin encontrado com esse filtro.</p>
-          </div>
-        ) : (
-          <div className="columns-2 sm:columns-3 lg:columns-4 xl:columns-5 gap-4 space-y-4">
-            {filteredPins.map((pin) => {
-              const isSaved = savedIds.includes(pin.id);
-              const isLiked = likedIds.includes(pin.id);
-              return (
-                <div
-                  key={pin.id}
-                  onClick={() => setSelectedPin(pin)}
-                  className="break-inside-avoid group relative rounded-2xl overflow-hidden bg-neutral-900 border border-white/[0.07] cursor-pointer"
-                >
-                  <img
-                    src={pin.url}
-                    alt={pin.title}
-                    loading="lazy"
-                    className="w-full h-auto object-cover transition duration-500 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition duration-300 flex flex-col justify-between p-3">
-                    <div className="flex justify-end gap-1.5">
-                      <button
-                        onClick={(e) => toggleLike(pin.id, e)}
-                        className={`h-8 w-8 rounded-full backdrop-blur-md flex items-center justify-center transition cursor-pointer ${
-                          isLiked
-                            ? "bg-[#E60023] text-white"
-                            : "bg-black/60 text-white hover:bg-black/80"
-                        }`}
-                      >
-                        <Heart className={`w-4 h-4 ${isLiked ? "fill-current" : ""}`} />
-                      </button>
-                      <button
-                        onClick={(e) => toggleSave(pin.id, e)}
-                        className={`h-8 px-3 rounded-full text-xs font-semibold flex items-center gap-1 transition cursor-pointer ${
-                          isSaved
-                            ? "bg-white text-black"
-                            : "bg-[#E60023] text-white hover:bg-[#c8001e]"
-                        }`}
-                      >
-                        {isSaved ? <Check className="w-3.5 h-3.5" /> : null}
-                        {isSaved ? "Salvo" : "Salvar"}
-                      </button>
-                    </div>
-
-                    <div>
-                      <p className="text-sm font-semibold text-white leading-tight">
-                        {pin.title}
-                      </p>
-                      <p className="text-[11px] text-neutral-300 mt-0.5">
-                        {pin.author} • {pin.category}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </main>
-
-      <footer className="py-6 text-center text-xs text-neutral-600 border-t border-white/[0.05]">
-        Vexora Pins • <span className="text-neutral-400 font-medium">Developer Hz</span>
-      </footer>
-
-      {selectedPin && (
-        <div
-          onClick={() => setSelectedPin(null)}
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative max-w-3xl w-full bg-[#101010] border border-white/10 rounded-3xl overflow-hidden shadow-2xl grid grid-cols-1 md:grid-cols-2"
-          >
-            <button
-              onClick={() => setSelectedPin(null)}
-              className="absolute top-3 right-3 z-10 h-9 w-9 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-[#E60023] transition cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            <div className="bg-black flex items-center justify-center max-h-[70vh]">
-              <img
-                src={selectedPin.url.replace("w=600", "w=1200")}
-                alt={selectedPin.title}
-                className="w-full h-full object-cover"
-              />
-            </div>
-
-            <div className="p-6 flex flex-col justify-between gap-6">
-              <div>
-                <span className="inline-block px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#E60023]/15 text-[#ff4d67] border border-[#E60023]/30">
-                  {selectedPin.category}
-                </span>
-                <h3 className="text-2xl font-bold text-white mt-3">
-                  {selectedPin.title}
-                </h3>
-                <p className="text-sm text-neutral-400 mt-1">
-                  Curadoria por <span className="text-neutral-200">{selectedPin.author}</span>
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2.5">
-                <button
-                  onClick={(e) => toggleSave(selectedPin.id, e)}
-                  className={`flex-1 h-11 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition cursor-pointer ${
-                    savedIds.includes(selectedPin.id)
-                      ? "bg-white text-black"
-                      : "bg-[#E60023] text-white hover:bg-[#c8001e]"
-                  }`}
-                >
-                  <Bookmark className="w-4 h-4" />
-                  {savedIds.includes(selectedPin.id) ? "Salvo na coleção" : "Salvar Pin"}
-                </button>
-                <a
-                  href={selectedPin.url.replace("w=600", "w=1600")}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="h-11 w-11 rounded-xl bg-white/[0.06] border border-white/10 flex items-center justify-center text-neutral-300 hover:text-white transition"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function VexoraPinsApp() {
-  const [showIntro, setShowIntro] = useState(true);
-  const [introKey, setIntroKey] = useState(0);
-  const [session, setSession] = useState(null);
-  const [checkingSession, setCheckingSession] = useState(true);
-  const [authLoading, setAuthLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState(supabaseInitError);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    const oauthError =
-      params.get("error_description") ||
-      params.get("error") ||
-      hashParams.get("error_description") ||
-      hashParams.get("error");
-
-    if (oauthError) {
-      setErrorMsg(`Falha na autenticação: ${decodeURIComponent(oauthError)}`);
-      setShowIntro(false);
-    }
-
-    if (!supabase) {
-      setCheckingSession(false);
-      return;
-    }
-
-    supabase.auth
-      .getSession()
-      .then(({ data, error }) => {
-        if (error) {
-          setErrorMsg(error.message);
-        } else if (data?.session) {
-          setSession(data.session);
-          setShowIntro(false);
-        }
-      })
-      .catch((err) => {
-        setErrorMsg(err?.message || "Erro ao verificar sessão.");
-      })
-      .finally(() => {
-        setCheckingSession(false);
-      });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      if (nextSession) {
-        setShowIntro(false);
-        setErrorMsg("");
-        if (window.location.search.includes("code=")) {
-          window.history.replaceState({}, document.title, window.location.pathname);
-        }
+      if (!profileRes.error && profileRes.data) {
+        if (profileRes.data.full_name) setProfileName(profileRes.data.full_name);
+        if (profileRes.data.bio) setProfileBio(profileRes.data.bio);
       }
-    });
-
-    return () => subscription.unsubscribe();
+    } catch {
+      // mantém fallback local
+    } finally {
+      setSyncingCloud(false);
+    }
   }, []);
 
-  const handleDiscordLogin = async () => {
-    setErrorMsg("");
-    if (!supabase) {
-      setErrorMsg(
-        supabaseInitError ||
-          "Variáveis VITE_SUPABASE_URL ou VITE_SUPABASE_ANON_KEY não configuradas na Vercel."
-      );
-      return;
-    }
+  // Sessão Supabase + Auth listener
+  useEffect(() => {
+    let active = true;
 
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      const currentSession = data?.session ?? null;
+      setSession(currentSession);
+      if (currentSession?.user) {
+        const meta = currentSession.user.user_metadata || {};
+        const discordName =
+          meta.full_name || meta.name || meta.user_name || meta.preferred_username;
+        if (discordName) setProfileName(discordName);
+        syncUserSupabaseData(currentSession.user.id);
+      }
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return;
+      setSession(nextSession);
+      if (nextSession?.user) {
+        setGuestMode(false);
+        const meta = nextSession.user.user_metadata || {};
+        const discordName =
+          meta.full_name || meta.name || meta.user_name || meta.preferred_username;
+        if (discordName) setProfileName(discordName);
+        syncUserSupabaseData(nextSession.user.id);
+      }
+    });
+
+    fetchSupabasePins();
+
+    return () => {
+      active = false;
+      listener?.subscription?.unsubscribe();
+    };
+  }, [fetchSupabasePins, syncUserSupabaseData]);
+
+  // Buscar fotos reais na API do Pixabay
+  const fetchPixabayPage = useCallback(
+    async ({ pageToLoad = 1, append = false, customQuery = "", category = "Tudo" }) => {
+      if (!PIXABAY_API_KEY) {
+        setPixabayHasMore(false);
+        return;
+      }
+      setPixabayLoading(true);
+      try {
+        const q =
+          customQuery ||
+          CATEGORY_QUERIES[category] ||
+          CATEGORY_QUERIES.Tudo;
+        const url = `https://pixabay.com/api/?key=${encodeURIComponent(
+          PIXABAY_API_KEY
+        )}&q=${encodeURIComponent(q)}&image_type=photo&per_page=24&page=${pageToLoad}&safesearch=true`;
+
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Pixabay request failed");
+        const data = await res.json();
+        const hits = Array.isArray(data.hits) ? data.hits : [];
+
+        const mapped = hits.map((hit, idx) =>
+          mapPixabayPhoto(hit, (pageToLoad - 1) * 24 + idx, category === "Tudo" ? "Fotografia" : category)
+        );
+
+        setPixabayPins((prev) => {
+          if (!append) return mapped;
+          const existingIds = new Set(prev.map((p) => p.id));
+          const uniqueNew = mapped.filter((p) => !existingIds.has(p.id));
+          return [...prev, ...uniqueNew];
+        });
+        setPixabayPage(pageToLoad);
+        setPixabayHasMore(hits.length >= 12 && pageToLoad < 6);
+      } catch {
+        setPixabayHasMore(false);
+      } finally {
+        setPixabayLoading(false);
+      }
+    },
+    []
+  );
+
+  // Recarregar Pixabay quando muda categoria ou busca
+  useEffect(() => {
+    if (!PIXABAY_API_KEY) return;
+    fetchPixabayPage({
+      pageToLoad: 1,
+      append: false,
+      customQuery: debouncedQuery,
+      category: selectedCategory,
+    });
+  }, [debouncedQuery, selectedCategory, fetchPixabayPage]);
+
+  // Persistência local
+  useEffect(() => {
     try {
-      setAuthLoading(true);
+      localStorage.setItem(
+        STORAGE_KEY_STATE,
+        JSON.stringify({
+          guestMode,
+          savedIds,
+          savedPinSnapshots,
+          likedIds,
+          boards,
+          commentsByPin,
+          notifications,
+          searchHistory,
+          gridDensity,
+          showCaptions,
+          reducedMotionPref,
+          profileName,
+          profileBio,
+        })
+      );
+    } catch {
+      // ignora erro de quota
+    }
+  }, [
+    guestMode,
+    savedIds,
+    savedPinSnapshots,
+    likedIds,
+    boards,
+    commentsByPin,
+    notifications,
+    searchHistory,
+    gridDensity,
+    showCaptions,
+    reducedMotionPref,
+    profileName,
+    profileBio,
+  ]);
+
+  // Mescla pins: Comunidade (Supabase) + Pixabay + Curadoria base
+  const allPins = useMemo(() => {
+    const map = new Map();
+    [...communityPins, ...pixabayPins, ...CURATED_BASE_PINS].forEach((pin) => {
+      if (!map.has(pin.id)) {
+        map.set(pin.id, pin);
+      }
+    });
+    return Array.from(map.values());
+  }, [communityPins, pixabayPins]);
+
+  // Observer para scroll infinito (carrega próxima página do Pixabay)
+  useEffect(() => {
+    const el = loadMoreRef.current;
+    if (!el || !PIXABAY_API_KEY || !pixabayHasMore) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting && !pixabayLoading) {
+          fetchPixabayPage({
+            pageToLoad: pixabayPage + 1,
+            append: true,
+            customQuery: debouncedQuery,
+            category: selectedCategory,
+          });
+        }
+      },
+      { rootMargin: "420px" }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [
+    pixabayHasMore,
+    pixabayLoading,
+    pixabayPage,
+    debouncedQuery,
+    selectedCategory,
+    fetchPixabayPage,
+  ]);
+
+  // Atalhos de teclado
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (!introDone && (e.key === "Escape" || e.key === " ")) {
+        e.preventDefault();
+        finishIntro();
+        return;
+      }
+
+      const tag = e.target?.tagName?.toLowerCase();
+      const isTyping = tag === "input" || tag === "textarea" || tag === "select";
+
+      if (e.key === "Escape") {
+        if (lightboxOpen) setLightboxOpen(false);
+        else if (activePin) setActivePin(null);
+        else if (createOpen) setCreateOpen(false);
+        else if (shortcutsOpen) setShortcutsOpen(false);
+        return;
+      }
+
+      if (isTyping) return;
+
+      if (e.key === "/") {
+        e.preventDefault();
+        setActiveTab("home");
+        setTimeout(() => searchInputRef.current?.focus(), 40);
+      } else if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+      } else if (e.key.toLowerCase() === "c") {
+        e.preventDefault();
+        setCreateOpen(true);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [introDone, finishIntro, lightboxOpen, activePin, createOpen, shortcutsOpen]);
+
+  // Login Discord OAuth2 via Supabase
+  const handleDiscordLogin = async () => {
+    setAuthLoading(true);
+    try {
+      const redirectTo =
+        typeof window !== "undefined" ? window.location.origin : undefined;
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "discord",
-        options: {
-          redirectTo: window.location.origin,
-        },
+        options: redirectTo ? { redirectTo } : undefined,
       });
       if (error) {
-        setErrorMsg(`Falha ao iniciar login: ${error.message}`);
-        setAuthLoading(false);
+        setGuestMode(true);
+        showToast("Entrou em modo rápido no navegador");
       }
-    } catch (err) {
-      setErrorMsg(err?.message || "Erro inesperado ao conectar com o Discord.");
+    } catch {
+      setGuestMode(true);
+      showToast("Entrou em modo rápido no navegador");
+    } finally {
       setAuthLoading(false);
     }
   };
 
   const handleSignOut = async () => {
-    if (supabase) {
+    try {
       await supabase.auth.signOut();
+    } catch {
+      // ignora
     }
+    setGuestMode(false);
     setSession(null);
+    showToast("Sessão encerrada");
   };
 
-  const handleReplayIntro = () => {
-    setIntroKey((k) => k + 1);
-    setShowIntro(true);
+  const toggleSavePin = async (pin) => {
+    if (!pin) return;
+    const isSaved = savedIds.includes(pin.id);
+    const userId = session?.user?.id;
+
+    if (isSaved) {
+      setSavedIds((prev) => prev.filter((id) => id !== pin.id));
+      showToast("Removido dos salvos");
+      if (userId) {
+        await supabase
+          .from("saved_pins")
+          .delete()
+          .eq("user_id", userId)
+          .eq("pin_id", String(pin.id));
+      }
+    } else {
+      setSavedIds((prev) => [pin.id, ...prev]);
+      setSavedPinSnapshots((prev) => ({ ...prev, [pin.id]: pin }));
+      showToast(`Salvo em "${pin.title}"`);
+      if (userId) {
+        await supabase.from("saved_pins").upsert(
+          {
+            user_id: userId,
+            pin_id: String(pin.id),
+            pin_data: pin,
+          },
+          { onConflict: "user_id,pin_id" }
+        );
+      }
+    }
   };
 
-  if (session) {
-    return <AuthenticatedFeed session={session} onSignOut={handleSignOut} />;
-  }
+  const toggleLikePin = async (pinId, triggerBurst = false) => {
+    const alreadyLiked = likedIds.includes(pinId);
+    const userId = session?.user?.id;
 
-  return (
-    <div className="relative min-h-screen w-full bg-[#080808] text-white overflow-hidden flex flex-col justify-between">
-      <style>{`
-        @keyframes vexoraScrollUp {
-          0% { transform: translateY(0%); }
-          100% { transform: translateY(-50%); }
-        }
-        @keyframes vexoraScrollDown {
-          0% { transform: translateY(-50%); }
-          100% { transform: translateY(0%); }
-        }
-        @keyframes vexoraIntroBar {
-          0% { width: 0%; }
-          100% { width: 100%; }
-        }
-        .vexora-scroll-up {
-          animation-name: vexoraScrollUp;
-          animation-timing-function: linear;
-          animation-iteration-count: infinite;
-        }
-        .vexora-scroll-down {
-          animation-name: vexoraScrollDown;
-          animation-timing-function: linear;
-          animation-iteration-count: infinite;
-        }
-        .vexora-intro-bar {
-          animation: vexoraIntroBar 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-        .no-scrollbar::-webkit-scrollbar {
-          display: none;
-        }
-        .no-scrollbar {
-          -ms-overflow-style: none;
-          scrollbar-width: none;
-        }
-      `}</style>
+    if (triggerBurst) {
+      setHeartBurstPinId(pinId);
+      setTimeout(() => setHeartBurstPinId(null), 650);
+    }
 
-      <MasonryBackground />
+    if (alreadyLiked) {
+      setLikedIds((prev) => prev.filter((id) => id !== pinId));
+      if (userId) {
+        await supabase
+          .from("pin_likes")
+          .delete()
+          .eq("user_id", userId)
+          .eq("pin_id", String(pinId));
+      }
+    } else {
+      setLikedIds((prev) => [pinId, ...prev]);
+      showToast("Curtido");
+      if (userId) {
+        await supabase.from("pin_likes").upsert(
+          {
+            user_id: userId,
+            pin_id: String(pinId),
+          },
+          { onConflict: "user_id,pin_id" }
+        );
+      }
+    }
+  };
 
-      {showIntro && (
-        <CinematicIntro key={introKey} onComplete={() => setShowIntro(false)} />
-      )}
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    const clean = searchQuery.trim();
+    if (!clean) return;
+    setDebouncedQuery(clean);
+    setSearchHistory((prev) => [clean, ...prev.filter((item) => item !== clean)].slice(0, 6));
+    setSearchFocused(false);
+  };
 
-      <header className="relative z-20 w-full max-w-7xl mx-auto px-5 sm:px-8 pt-6 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <VexoraLogo size={36} />
-          <span className="text-lg font-bold tracking-tight">
-            Vexora <span className="text-[#E60023]">Pins</span>
-          </span>
-        </div>
+  const handleFileSelection = (file) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      showToast("Selecione apenas arquivos de imagem");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showToast("Imagem deve ter no máximo 10 MB");
+      return;
+    }
+    setUploadedFile(file);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setUploadPreview(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCreatePin = async (e) => {
+    e.preventDefault();
+    const finalPreviewUrl = uploadPreview || newImageUrl.trim();
+    if (!newTitle.trim() || !finalPreviewUrl) {
+      showToast("Preencha o título e envie uma foto ou URL");
+      return;
+    }
+
+    setCreatingPin(true);
+    let publishedUrl = finalPreviewUrl;
+    let supabaseRowId = `local-${Date.now()}`;
+    const userId = session?.user?.id;
+    const avatarUrl = session?.user?.user_metadata?.avatar_url || "";
+
+    const parsedTags = newTags
+      .split(",")
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
+
+    try {
+      if (uploadedFile && userId) {
+        const ext = (uploadedFile.name.split(".").pop() || "jpg").toLowerCase();
+        const filePath = `${userId}/${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2, 8)}.${ext}`;
+
+        const { error: uploadError } = await supabase.storage
+          .from(SUPABASE_BUCKET)
+          .upload(filePath, uploadedFile, {
+            cacheControl: "3600",
+            upsert: false,
+          });
+
+        if (!uploadError) {
+          const { data: pubData } = supabase.storage
+            .from(SUPABASE_BUCKET)
+            .getPublicUrl(filePath);
+          if (pubData?.publicUrl) {
+            publishedUrl = pubData.publicUrl;
+          }
+        }
+      }
+
+      if (userId) {
+        const { data: inserted, error: insertError } = await supabase
+          .from("pins")
+          .insert({
+            user_id: userId,
+            title: newTitle.trim(),
+            description:
+              newDescription.trim() || "Publicado na comunidade Vexora Pins.",
+            image_url: publishedUrl,
+            category: newCategory,
+            aspect_ratio: newAspect,
+            dominant_color: newColor,
+            tags: parsedTags.length > 0 ? parsedTags : ["comunidade", "vexora"],
+            author_name: profileName,
+            author_avatar: avatarUrl,
+          })
+          .select()
+          .single();
+
+        if (!insertError && inserted) {
+          supabaseRowId = String(inserted.id);
+        }
+      }
+    } catch {
+      // mantém publicação imediata no estado
+    }
+
+    const createdPin = {
+      id: supabaseRowId,
+      userId: userId || "local",
+      title: newTitle.trim(),
+      category: newCategory,
+      aspect: newAspect,
+      color: newColor,
+      colorTag: classifyColorTag(newColor),
+      likes: 1,
+      image: publishedUrl,
+      author: profileName,
+      authorHandle:
+        "@" +
+        profileName
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "")
+          .slice(0, 14),
+      authorAvatar: avatarUrl,
+      description:
+        newDescription.trim() || "Publicado na comunidade Vexora Pins.",
+      tags: parsedTags.length > 0 ? parsedTags : ["comunidade", "vexora"],
+      trendingScore: 100,
+      createdAt: Date.now(),
+      source: userId ? "supabase" : "local",
+    };
+
+    setCommunityPins((prev) => [createdPin, ...prev]);
+    setSavedIds((prev) => [createdPin.id, ...prev]);
+    setSavedPinSnapshots((prev) => ({ ...prev, [createdPin.id]: createdPin }));
+    setNewTitle("");
+    setNewDescription("");
+    setNewImageUrl("");
+    setNewTags("");
+    setUploadedFile(null);
+    setUploadPreview("");
+    setCreateOpen(false);
+    setActiveTab("home");
+    setCreatingPin(false);
+    showToast("Pin publicado no feed");
+  };
+
+  const handleAddComment = async (e) => {
+    e.preventDefault();
+    if (!activePin || !newCommentText.trim()) return;
+    const text = newCommentText.trim();
+    const newComment = {
+      id: `c-${Date.now()}`,
+      author: profileName,
+      text,
+      time: "agora",
+    };
+    setCommentsByPin((prev) => ({
+      ...prev,
+      [activePin.id]: [newComment, ...(prev[activePin.id] || [])],
+    }));
+    setNewCommentText("");
+
+    if (session?.user?.id) {
+      await supabase.from("pin_comments").insert({
+        user_id: session.user.id,
+        pin_id: String(activePin.id),
+        author_name: profileName,
+        author_avatar: session.user.user_metadata?.avatar_url || "",
+        content: text,
+      });
+    }
+  };
+
+  const handleCreateBoard = async (e) => {
+    e.preventDefault();
+    const name = newBoardName.trim();
+    if (!name) return;
+
+    let boardId = `board-${Date.now()}`;
+    if (session?.user?.id) {
+      const { data } = await supabase
+        .from("boards")
+        .insert({
+          user_id: session.user.id,
+          name,
+          is_private: false,
+        })
+        .select()
+        .single();
+      if (data?.id) boardId = data.id;
+    }
+
+    setBoards((prev) => [...prev, { id: boardId, name, pins: [] }]);
+    setSelectedBoardId(boardId);
+    setNewBoardName("");
+    showToast(`Pasta "${name}" criada`);
+  };
+
+  const addPinToBoard = (boardId, pinId) => {
+    setBoards((prev) =>
+      prev.map((b) =>
+        b.id === boardId && !b.pins.includes(pinId)
+          ? { ...b, pins: [pinId, ...b.pins] }
+          : b
+      )
+    );
+    showToast("Adicionado à pasta");
+  };
+
+  const filteredPins = useMemo(() => {
+    const q = debouncedQuery.toLowerCase();
+    let list = allPins.filter((pin) => {
+      if (activeTab === "saved") {
+        return savedIds.includes(pin.id);
+      }
+      if (selectedCategory !== "Tudo" && pin.category !== selectedCategory) {
+        return false;
+      }
+      if (selectedColor !== "all" && pin.colorTag !== selectedColor) {
+        return false;
+      }
+      if (q) {
+        const hay = `${pin.title} ${pin.category} ${pin.author} ${pin.description} ${(
+          pin.tags || []
+        ).join(" ")}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (sortMode === "trending") {
+      list = [...list].sort(
+        (a, b) =>
+          (b.trendingScore || 0) +
+          (likedIds.includes(b.id) ? 10 : 0) -
+          ((a.trendingScore || 0) + (likedIds.includes(a.id) ? 10 : 0))
+      );
+    } else if (sortMode === "recent") {
+      list = [...list].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    } else if (sortMode === "shuffle") {
+      list = [...list].sort((a, b) => {
+        const ha = String(a.id).split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+        const hb = String(b.id).split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
+        return ((ha * 31) % 97) - ((hb * 31) % 97);
+      });
+    }
+
+    return list;
+  }, [
+    allPins,
+    activeTab,
+    savedIds,
+    selectedCategory,
+    selectedColor,
+    debouncedQuery,
+    sortMode,
+    likedIds,
+  ]);
+
+  const savedPinsList = useMemo(() => {
+    return savedIds
+      .map((id) => allPins.find((p) => p.id === id) || savedPinSnapshots[id])
+      .filter(Boolean);
+  }, [savedIds, allPins, savedPinSnapshots]);
+
+  const activePinIndex = useMemo(() => {
+    if (!activePin) return -1;
+    return filteredPins.findIndex((p) => p.id === activePin.id);
+  }, [activePin, filteredPins]);
+
+  const navigateModalPin = useCallback(
+    (dir) => {
+      if (filteredPins.length === 0 || activePinIndex === -1) return;
+      const nextIdx =
+        (activePinIndex + dir + filteredPins.length) % filteredPins.length;
+      setActivePin(filteredPins[nextIdx]);
+    },
+    [filteredPins, activePinIndex]
+  );
+
+  const isAuthenticated = Boolean(session?.user || guestMode);
+
+  const gridColumnsClass =
+    gridDensity === "compact"
+      ? "columns-2 sm:columns-3 md:columns-4 lg:columns-6 xl:columns-7 gap-3.5"
+      : gridDensity === "spacious"
+      ? "columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-6"
+      : "columns-2 sm:columns-3 md:columns-4 lg:columns-5 gap-4";
+
+  // ==========================================
+  // 1. INTRO CINEMATOGRÁFICA (LADO A LADO)
+  // ==========================================
+  if (!introDone) {
+    return (
+      <div
+        className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#060608] text-white overflow-hidden select-none transition-all duration-500 ${
+          introExiting ? "opacity-0 scale-105" : "opacity-100 scale-100"
+        }`}
+      >
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(230,0,35,0.22),transparent_65%)]" />
 
         <button
-          onClick={handleReplayIntro}
-          className="h-9 px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.1] backdrop-blur-md text-xs font-medium text-neutral-300 hover:text-white flex items-center gap-1.5 transition cursor-pointer"
+          type="button"
+          onClick={finishIntro}
+          className="fixed top-5 right-5 z-20 rounded-full border border-white/15 bg-white/[0.06] px-4 py-1.5 text-xs font-medium text-white/80 backdrop-blur-md hover:bg-white/[0.14] hover:text-white transition"
         >
-          <RotateCcw className="w-3.5 h-3.5" />
-          Replay Intro
+          Pular
         </button>
-      </header>
 
-      <main className="relative z-20 flex-1 flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-[410px] rounded-[28px] bg-[#0D0D0D]/80 backdrop-blur-2xl border border-white/[0.1] shadow-[0_30px_90px_rgba(0,0,0,0.85)] p-7 sm:p-9">
-          <div className="flex flex-col items-center text-center">
-            <VexoraLogo size={52} />
+        <div className="relative z-10 flex flex-row items-center justify-center gap-3 sm:gap-4 px-4">
+          <span
+            className="text-lg sm:text-2xl font-semibold tracking-tight text-white/85"
+            style={{
+              animation: reducedMotionPref
+                ? "none"
+                : "vexoraWelcomeSlide 0.85s cubic-bezier(0.22, 1, 0.36, 1) both",
+            }}
+          >
+            Welcome
+          </span>
 
-            <h1 className="mt-5 text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              Entre no Vexora Pins
+          <span className="h-5 w-px bg-gradient-to-b from-transparent via-[#E60023] to-transparent opacity-80" />
+
+          <div
+            className="flex items-center gap-2.5 sm:gap-3"
+            style={{
+              animation: reducedMotionPref
+                ? "none"
+                : "vexoraBrandReveal 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both",
+            }}
+          >
+            <VexoraBrandMark size={42} />
+            <span className="text-xl sm:text-3xl font-bold tracking-tight text-white">
+              Vexora <span className="text-[#FF2442]">Pins</span>
+            </span>
+          </div>
+        </div>
+
+        <style>{`
+          @keyframes vexoraWelcomeSlide {
+            0% {
+              opacity: 0;
+              transform: translateX(-22px);
+              filter: blur(8px);
+            }
+            100% {
+              opacity: 1;
+              transform: translateX(0);
+              filter: blur(0);
+            }
+          }
+          @keyframes vexoraBrandReveal {
+            0% {
+              opacity: 0;
+              transform: translateX(22px) scale(0.96);
+              letter-spacing: 0.08em;
+              filter: blur(8px);
+            }
+            100% {
+              opacity: 1;
+              transform: translateX(0) scale(1);
+              letter-spacing: -0.02em;
+              filter: blur(0);
+            }
+          }
+        `}</style>
+      </div>
+    );
+  }
+
+  // ==========================================
+  // 2. TELA INICIAL COM PAINEL CENTRALIZADO
+  // ==========================================
+  if (!isAuthenticated) {
+    return (
+      <div className="relative min-h-screen w-full bg-[#070709] text-white flex flex-col justify-between overflow-hidden">
+        <div className="pointer-events-none absolute inset-0 opacity-25 grid grid-cols-3 sm:grid-cols-5 gap-3 p-3 scale-105">
+          {CURATED_BASE_PINS.map((pin) => (
+            <div
+              key={pin.id}
+              className="rounded-2xl overflow-hidden border border-white/10 bg-white/[0.03]"
+            >
+              <img
+                src={pin.image}
+                alt={pin.title}
+                className="w-full h-44 sm:h-56 object-cover"
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(230,0,35,0.18),rgba(7,7,9,0.92)_72%)]" />
+
+        <div className="relative z-10 flex-1 flex items-center justify-center px-4 py-10">
+          <div className="w-full max-w-md rounded-3xl border border-white/12 bg-[#111115]/85 p-7 sm:p-8 shadow-[0_24px_80px_rgba(0,0,0,0.75)] backdrop-blur-2xl text-center">
+            <div className="mx-auto mb-4 flex items-center justify-center gap-2.5">
+              <VexoraBrandMark size={38} />
+              <span className="text-lg font-bold tracking-tight">
+                Vexora <span className="text-[#FF2442]">Pins</span>
+              </span>
+            </div>
+
+            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
+              Olá.
             </h1>
-            <p className="mt-2 text-sm text-neutral-400 leading-relaxed max-w-[300px]">
-              Descubra referências visuais exclusivas, salve coleções e explore o feed em alta definição.
+
+            <p className="mt-2 text-sm text-white/65">
+              Entre com sua conta para explorar, salvar e publicar pins.
+            </p>
+
+            <button
+              type="button"
+              onClick={handleDiscordLogin}
+              disabled={authLoading}
+              className="group relative mt-6 w-full overflow-hidden rounded-2xl bg-gradient-to-r from-[#FF1E38] via-[#E60023] to-[#9E0018] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_12px_32px_rgba(230,0,35,0.4)] hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60 flex items-center justify-center gap-2.5"
+            >
+              <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent group-hover:translate-x-full transition-transform duration-700" />
+              <DiscordGlyph className="w-5 h-5 relative z-10" />
+              <span className="relative z-10">
+                {authLoading ? "Conectando..." : "Continuar com Discord"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setGuestMode(true)}
+              className="mt-3 w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-white/75 hover:bg-white/[0.09] hover:text-white transition"
+            >
+              Explorar sem conta agora
+            </button>
+
+            <p className="mt-5 text-[11px] text-white/40">
+              Autenticação segura via Supabase • Developer Hz
             </p>
           </div>
+        </div>
 
-          {errorMsg && (
-            <div className="mt-6 p-3.5 rounded-2xl bg-[#E60023]/12 border border-[#E60023]/35 text-xs text-[#ff8fa0] flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-[#E60023] shrink-0 mt-0.5" />
-              <span>{errorMsg}</span>
+        <footer className="relative z-10 pb-5 text-center text-xs text-white/45">
+          Developer Hz • Vexora Pins
+        </footer>
+      </div>
+    );
+  }
+
+  // ==========================================
+  // 3. APLICAÇÃO PRINCIPAL (FEED + SUPABASE + PIXABAY)
+  // ==========================================
+  return (
+    <div className="min-h-screen bg-[#08080A] text-white flex flex-col">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#08080A]/85 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1680px] items-center gap-2.5 sm:gap-4 px-3 sm:px-6 py-3">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("home");
+              setSelectedCategory("Tudo");
+              setSearchQuery("");
+            }}
+            className="flex items-center gap-2.5 shrink-0 group"
+          >
+            <VexoraBrandMark size={36} />
+            <span className="hidden md:inline text-base font-bold tracking-tight">
+              Vexora <span className="text-[#FF2442]">Pins</span>
+            </span>
+          </button>
+
+          <nav className="hidden lg:flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1">
+            {[
+              { id: "home", label: "Início", icon: LayoutGrid },
+              { id: "explore", label: "Explorar", icon: Compass },
+              { id: "boards", label: "Pastas", icon: FolderHeart },
+              { id: "saved", label: "Salvos", icon: Bookmark },
+            ].map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                    active
+                      ? "bg-[#E60023] text-white shadow-[0_4px_16px_rgba(230,0,35,0.45)]"
+                      : "text-white/70 hover:text-white hover:bg-white/[0.06]"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-2xl">
+            <div className="flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-3.5 py-2 focus-within:border-[#E60023]/70 focus-within:bg-white/[0.08] transition">
+              <Search className="w-4 h-4 text-white/50 shrink-0" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setTimeout(() => setSearchFocused(false), 160)}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar fotos reais, estética, tags..."
+                className="w-full bg-transparent text-xs sm:text-sm text-white placeholder-white/40 outline-none"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setDebouncedQuery("");
+                  }}
+                  className="text-white/50 hover:text-white"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <kbd className="hidden sm:inline-flex rounded border border-white/15 bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-white/45">
+                /
+              </kbd>
             </div>
-          )}
 
-          <div className="mt-7 space-y-3">
+            {searchFocused && (searchHistory.length > 0 || TRENDING_TAGS.length > 0) && (
+              <div className="absolute left-0 right-0 mt-2 rounded-2xl border border-white/12 bg-[#121217]/95 p-3.5 shadow-2xl backdrop-blur-xl z-40">
+                {searchHistory.length > 0 && (
+                  <div className="mb-3">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-white/45 mb-2">
+                      Buscas recentes
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {searchHistory.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          onMouseDown={() => {
+                            setSearchQuery(item);
+                            setDebouncedQuery(item);
+                          }}
+                          className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs text-white/80 hover:border-[#E60023] hover:text-white transition"
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-white/45 mb-2">
+                    Em alta no Pixabay
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {TRENDING_TAGS.map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        onMouseDown={() => {
+                          setSearchQuery(tag);
+                          setDebouncedQuery(tag);
+                        }}
+                        className="rounded-full bg-[#E60023]/15 border border-[#E60023]/35 px-2.5 py-1 text-xs text-[#FF6B7E] hover:bg-[#E60023] hover:text-white transition"
+                      >
+                        #{tag}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </form>
+
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
-              onClick={handleDiscordLogin}
-              disabled={authLoading || checkingSession}
-              className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#E60023] to-[#8B0015] hover:brightness-110 active:scale-[0.99] disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2.5 shadow-[0_12px_32px_rgba(230,0,35,0.35)] border border-white/15 transition cursor-pointer"
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="flex items-center gap-1.5 rounded-full bg-[#E60023] px-3.5 py-2 text-xs font-semibold text-white shadow-[0_6px_20px_rgba(230,0,35,0.4)] hover:brightness-110 transition"
             >
-              {authLoading || checkingSession ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  {checkingSession ? "Verificando sessão..." : "Conectando ao Discord..."}
-                </>
-              ) : (
-                <>
-                  <DiscordIcon className="w-5 h-5" />
-                  Continuar com Discord
-                </>
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">Criar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("notifications")}
+              className={`relative rounded-full border p-2 transition ${
+                activeTab === "notifications"
+                  ? "border-[#E60023] bg-[#E60023]/20 text-white"
+                  : "border-white/10 bg-white/[0.04] text-white/75 hover:text-white"
+              }`}
+              title="Notificações"
+            >
+              <Bell className="w-4 h-4" />
+              {notifications.some((n) => n.unread) && (
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#FF2442]" />
               )}
             </button>
 
-            <p className="text-[11px] text-center text-neutral-500 pt-1">
-              Autenticação segura via Discord OAuth2 &amp; Supabase
-            </p>
+            <button
+              type="button"
+              onClick={() => setActiveTab("settings")}
+              className={`hidden sm:flex rounded-full border p-2 transition ${
+                activeTab === "settings"
+                  ? "border-[#E60023] bg-[#E60023]/20 text-white"
+                  : "border-white/10 bg-white/[0.04] text-white/75 hover:text-white"
+              }`}
+              title="Configurações"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("profile")}
+              className={`flex items-center gap-2 rounded-full border pl-1.5 pr-3 py-1 transition ${
+                activeTab === "profile"
+                  ? "border-[#E60023] bg-white/[0.1]"
+                  : "border-white/10 bg-white/[0.04] hover:bg-white/[0.08]"
+              }`}
+            >
+              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#FF1E38] to-[#7A0012] text-xs font-bold">
+                {profileName.charAt(0).toUpperCase()}
+              </div>
+              <span className="hidden md:inline text-xs font-medium max-w-[110px] truncate">
+                {profileName}
+              </span>
+            </button>
           </div>
         </div>
+
+        {(activeTab === "home" || activeTab === "explore") && (
+          <div className="border-t border-white/[0.06] bg-[#08080A]/90">
+            <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-3 px-3 sm:px-6 py-2.5 overflow-x-auto no-scrollbar">
+              <div className="flex items-center gap-1.5 shrink-0">
+                {CATEGORIES.map((cat) => {
+                  const active = selectedCategory === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition ${
+                        active
+                          ? "bg-white text-[#08080A] font-semibold"
+                          : "bg-white/[0.04] text-white/70 hover:bg-white/[0.09] hover:text-white"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] p-0.5">
+                  {[
+                    { id: "for_you", label: "Para você", icon: Sparkles },
+                    { id: "trending", label: "Em alta", icon: TrendingUp },
+                    { id: "recent", label: "Recentes", icon: Clock },
+                    { id: "shuffle", label: "Shuffle", icon: Shuffle },
+                  ].map((s) => {
+                    const SIcon = s.icon;
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setSortMode(s.id)}
+                        className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                          sortMode === s.id
+                            ? "bg-[#E60023] text-white"
+                            : "text-white/65 hover:text-white"
+                        }`}
+                      >
+                        <SIcon className="w-3 h-3" />
+                        <span className="hidden sm:inline">{s.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden xl:flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1">
+                  <SlidersHorizontal className="w-3.5 h-3.5 text-white/50 mr-1" />
+                  {COLOR_FILTERS.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setSelectedColor(c.id)}
+                      title={c.label}
+                      className={`h-4 w-4 rounded-full border transition ${
+                        selectedColor === c.id
+                          ? "scale-125 border-white ring-2 ring-[#E60023]"
+                          : "border-white/25 opacity-75 hover:opacity-100"
+                      }`}
+                      style={{
+                        background:
+                          c.hex ||
+                          "conic-gradient(#E60023, #2563EB, #10B981, #F59E0B, #E60023)",
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </header>
+
+      <main className="mx-auto w-full max-w-[1680px] flex-1 px-3 sm:px-6 py-5 pb-24 lg:pb-12">
+        {(activeTab === "home" || activeTab === "explore" || activeTab === "saved") && (
+          <>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-white/55">
+              <div className="flex items-center gap-2">
+                <span>
+                  {filteredPins.length}{" "}
+                  {filteredPins.length === 1 ? "pin exibido" : "pins exibidos"}
+                </span>
+                {PIXABAY_API_KEY ? (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] text-emerald-300">
+                    Pixabay ativo
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] text-amber-300">
+                    Defina VITE_PIXABAY_API_KEY na Vercel
+                  </span>
+                )}
+                {session?.user && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#E60023]/35 bg-[#E60023]/15 px-2.5 py-0.5 text-[11px] text-[#FF7B8E]">
+                    <ShieldCheck className="w-3 h-3" />
+                    {syncingCloud ? "Sincronizando..." : "Supabase conectado"}
+                  </span>
+                )}
+              </div>
+
+              {(selectedCategory !== "Tudo" ||
+                selectedColor !== "all" ||
+                debouncedQuery) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory("Tudo");
+                    setSelectedColor("all");
+                    setSearchQuery("");
+                    setDebouncedQuery("");
+                  }}
+                  className="text-[#FF5A70] hover:underline font-medium"
+                >
+                  Limpar filtros
+                </button>
+              )}
+            </div>
+
+            {filteredPins.length === 0 ? (
+              <div className="my-12 rounded-3xl border border-white/10 bg-white/[0.02] p-10 text-center">
+                <p className="text-base font-semibold text-white">
+                  Nenhum pin encontrado com esses filtros
+                </p>
+                <p className="mt-1 text-xs text-white/55">
+                  Tente outro termo na busca, limpe os filtros ou envie um novo pin.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategory("Tudo");
+                    setSelectedColor("all");
+                    setSearchQuery("");
+                    setDebouncedQuery("");
+                    setActiveTab("home");
+                  }}
+                  className="mt-4 rounded-full bg-[#E60023] px-5 py-2 text-xs font-semibold text-white hover:brightness-110 transition"
+                >
+                  Voltar ao feed
+                </button>
+              </div>
+            ) : (
+              <div className={gridColumnsClass}>
+                {filteredPins.map((pin) => {
+                  const isSaved = savedIds.includes(pin.id);
+                  const isLiked = likedIds.includes(pin.id);
+                  const totalLikes = (pin.likes || 0) + (isLiked ? 1 : 0);
+
+                  return (
+                    <article
+                      key={pin.id}
+                      onDoubleClick={() => toggleLikePin(pin.id, true)}
+                      className="group relative mb-4 break-inside-avoid rounded-2xl overflow-hidden border border-white/10 bg-[#111116] transition hover:border-white/25"
+                    >
+                      <div
+                        onClick={() => setActivePin(pin)}
+                        className={`relative w-full ${pin.aspect || "aspect-[3/4]"} overflow-hidden cursor-pointer bg-[#16161D]`}
+                      >
+                        <img
+                          src={pin.image}
+                          alt={pin.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+                        />
+
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/35 opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
+
+                        {heartBurstPinId === pin.id && (
+                          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
+                            <Heart className="w-16 h-16 fill-[#FF1E38] text-[#FF1E38] animate-ping" />
+                          </div>
+                        )}
+
+                        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                          <span className="rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur-md">
+                            {pin.category}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleSavePin(pin);
+                            }}
+                            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                              isSaved
+                                ? "bg-white text-[#08080A]"
+                                : "bg-[#E60023] text-white hover:brightness-110"
+                            }`}
+                          >
+                            {isSaved ? "Salvo" : "Salvar"}
+                          </button>
+                        </div>
+
+                        <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                          <span className="truncate text-xs font-medium text-white/95 drop-shadow">
+                            {pin.author}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleLikePin(pin.id);
+                            }}
+                            className="flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-xs text-white backdrop-blur-md hover:bg-black/85 transition"
+                          >
+                            <Heart
+                              className={`w-3.5 h-3.5 ${
+                                isLiked
+                                  ? "fill-[#FF2442] text-[#FF2442]"
+                                  : "text-white"
+                              }`}
+                            />
+                            <span>{totalLikes}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {showCaptions && (
+                        <div className="px-3 py-2.5 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setActivePin(pin)}
+                            className="truncate text-left text-xs font-medium text-white/85 hover:text-white transition"
+                          >
+                            {pin.title}
+                          </button>
+                          <span
+                            className="h-2.5 w-2.5 rounded-full shrink-0 border border-white/20"
+                            style={{ backgroundColor: pin.color || "#E60023" }}
+                          />
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+
+            <div ref={loadMoreRef} className="mt-8 flex flex-col items-center justify-center gap-2 py-4">
+              {pixabayLoading && (
+                <div className="flex items-center gap-2 text-xs text-white/65">
+                  <RefreshCw className="w-4 h-4 animate-spin text-[#FF2442]" />
+                  <span>Carregando mais fotos do Pixabay...</span>
+                </div>
+              )}
+              {!pixabayLoading && PIXABAY_API_KEY && pixabayHasMore && activeTab !== "saved" && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    fetchPixabayPage({
+                      pageToLoad: pixabayPage + 1,
+                      append: true,
+                      customQuery: debouncedQuery,
+                      category: selectedCategory,
+                    })
+                  }
+                  className="rounded-full border border-white/15 bg-white/[0.05] px-5 py-2 text-xs font-medium text-white/85 hover:bg-white/[0.1] transition"
+                >
+                  Carregar mais fotos
+                </button>
+              )}
+            </div>
+          </>
+        )}
+
+        {activeTab === "boards" && (
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-3xl border border-white/10 bg-white/[0.03] p-5">
+              <div>
+                <h2 className="text-xl font-bold">Minhas Pastas</h2>
+                <p className="text-xs text-white/60 mt-0.5">
+                  Organize suas referências visuais em pastas temáticas.
+                </p>
+              </div>
+              <form onSubmit={handleCreateBoard} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={newBoardName}
+                  onChange={(e) => setNewBoardName(e.target.value)}
+                  placeholder="Nome da nova pasta..."
+                  className="rounded-full border border-white/15 bg-black/40 px-4 py-2 text-xs text-white placeholder-white/40 outline-none focus:border-[#E60023]"
+                />
+                <button
+                  type="submit"
+                  className="rounded-full bg-[#E60023] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 transition"
+                >
+                  Criar pasta
+                </button>
+              </form>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {boards.map((board) => (
+                <div
+                  key={board.id}
+                  className="rounded-2xl border border-white/10 bg-[#111116] p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-semibold text-sm">{board.name}</h3>
+                    <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] text-white/65">
+                      {board.pins.length} pins
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[0, 1, 2].map((slot) => {
+                      const pid = board.pins[slot];
+                      const pObj =
+                        allPins.find((item) => item.id === pid) ||
+                        savedPinSnapshots[pid];
+                      return (
+                        <div
+                          key={slot}
+                          className="aspect-square rounded-xl border border-white/10 bg-white/[0.03] overflow-hidden flex items-center justify-center"
+                        >
+                          {pObj ? (
+                            <img
+                              src={pObj.image}
+                              alt={pObj.title}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <span className="text-[10px] text-white/25">Vazio</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "profile" && (
+          <div className="max-w-3xl mx-auto space-y-6 rounded-3xl border border-white/10 bg-[#111116] p-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF1E38] to-[#7A0012] text-2xl font-bold">
+                  {profileName.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold">{profileName}</h2>
+                  <p className="text-xs text-white/55">
+                    {session?.user?.email || "Sessão ativa no navegador"}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.05] px-4 py-2 text-xs font-medium text-white/80 hover:bg-white/[0.1] transition"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                Sair
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3 text-center">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
+                <p className="text-lg font-bold">{savedIds.length}</p>
+                <p className="text-[11px] text-white/55">Pins salvos</p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
+                <p className="text-lg font-bold">{likedIds.length}</p>
+                <p className="text-[11px] text-white/55">Curtidas</p>
+              </div>
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-3.5">
+                <p className="text-lg font-bold">{boards.length}</p>
+                <p className="text-[11px] text-white/55">Pastas</p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-white/70 mb-1">
+                  Nome de exibição
+                </label>
+                <input
+                  type="text"
+                  value={profileName}
+                  onChange={(e) => setProfileName(e.target.value)}
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#E60023]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-white/70 mb-1">
+                  Bio
+                </label>
+                <textarea
+                  rows={3}
+                  value={profileBio}
+                  onChange={(e) => setProfileBio(e.target.value)}
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2.5 text-sm text-white outline-none focus:border-[#E60023]"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (session?.user?.id) {
+                    await supabase.from("profiles").upsert({
+                      id: session.user.id,
+                      full_name: profileName,
+                      bio: profileBio,
+                      updated_at: new Date().toISOString(),
+                    });
+                  }
+                  showToast("Perfil atualizado");
+                }}
+                className="rounded-full bg-[#E60023] px-5 py-2 text-xs font-semibold text-white hover:brightness-110 transition"
+              >
+                Salvar perfil
+              </button>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "notifications" && (
+          <div className="max-w-2xl mx-auto space-y-3 rounded-3xl border border-white/10 bg-[#111116] p-6">
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="text-lg font-bold">Notificações</h2>
+              <button
+                type="button"
+                onClick={() =>
+                  setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })))
+                }
+                className="text-xs text-[#FF5A70] hover:underline"
+              >
+                Marcar todas como lidas
+              </button>
+            </div>
+            {notifications.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs"
+              >
+                <span className="text-white/90">{item.text}</span>
+                <span className="text-white/45 shrink-0 ml-3">{item.time}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {activeTab === "settings" && (
+          <div className="max-w-2xl mx-auto space-y-4 rounded-3xl border border-white/10 bg-[#111116] p-6">
+            <h2 className="text-lg font-bold">Configurações & Interface</h2>
+
+            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+              <div>
+                <p className="text-sm font-medium">Legendas abaixo dos pins</p>
+                <p className="text-xs text-white/55">Exibir título e cor de destaque no feed</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCaptions((v) => !v)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  showCaptions ? "bg-[#E60023] text-white" : "bg-white/10 text-white/65"
+                }`}
+              >
+                {showCaptions ? "Ativado" : "Desativado"}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+              <div>
+                <p className="text-sm font-medium">Reduzir animações</p>
+                <p className="text-xs text-white/55">Movimento mais suave em aparelhos modestos</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReducedMotionPref((v) => !v)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  reducedMotionPref
+                    ? "bg-[#E60023] text-white"
+                    : "bg-white/10 text-white/65"
+                }`}
+              >
+                {reducedMotionPref ? "Ativado" : "Desativado"}
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-2">
+              <p className="text-sm font-medium">Densidade da grade</p>
+              <div className="flex gap-2">
+                {[
+                  { id: "compact", label: "Compacta" },
+                  { id: "comfortable", label: "Confortável" },
+                  { id: "spacious", label: "Ampla" },
+                ].map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setGridDensity(d.id)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                      gridDensity === d.id
+                        ? "bg-white text-[#08080A] font-semibold"
+                        : "bg-white/[0.06] text-white/70 hover:text-white"
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen(true)}
+              className="flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-white/80 hover:bg-white/[0.08] transition"
+            >
+              <Keyboard className="w-4 h-4 text-[#FF2442]" />
+              Ver atalhos de teclado (?)
+            </button>
+          </div>
+        )}
       </main>
 
-      <footer className="relative z-20 pb-6 px-4 text-center">
-        <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/50 border border-white/[0.07] backdrop-blur-md text-[11px] tracking-wider uppercase text-neutral-400">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#E60023]" />
-          Developer Hz
-        </span>
-      </footer>
-    </div>
-  );
-}
+      <nav className="fixed bottom-0 inset-x-0 z-30 flex lg:hidden items-center justify-around border-t border-white/10 bg-[#08080A]/92 backdrop-blur-xl py-2">
+        {[
+          { id: "home", label: "Início", icon: LayoutGrid },
+          { id: "explore", label: "Explorar", icon: Compass },
+          { id: "boards", label: "Pastas", icon: FolderHeart },
+          { id: "saved", label: "Salvos", icon: Bookmark },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setActiveTab(item.id)}
+              className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[11px] font-medium ${
+                active ? "text-[#FF2442]" : "text-white/60"
+              }`}
+            >
+              <Icon className="w-5 h-5" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
-export default function VexoraPinsLogin() {
-  return (
-    <ErrorBoundary>
-      <VexoraPinsApp />
-    </ErrorBoundary>
+      {/* ==========================================
+          MODAL DE DETALHE DO PIN
+         ========================================== */}
+      {activePin && (
+        <div
+          onClick={() => setActivePin(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-md"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative grid w-full max-w-4xl max-h-[90vh] overflow-y-auto md:overflow-hidden md:grid-cols-2 rounded-3xl border border-white/15 bg-[#111116] shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setActivePin(null)}
+              className="absolute top-3 right-3 z-20 rounded-full bg-black/65 p-2 text-white/80 hover:text-white transition"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="relative flex items-center justify-center bg-black/60 min-h-[280px] md:min-h-[520px]">
+              <img
+                src={activePin.image}
+                alt={activePin.title}
+                className="max-h-[75vh] w-full object-contain"
+              />
+
+              <button
+                type="button"
+                onClick={() => setLightboxOpen(true)}
+                className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-black/70 px-3 py-1.5 text-xs text-white/90 hover:bg-black transition"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+                Tela cheia
+              </button>
+
+              {filteredPins.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigateModalPin(-1)}
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 rounded-full bg-black/65 p-2 text-white hover:bg-black transition"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigateModalPin(1)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full bg-black/65 p-2 text-white hover:bg-black transition"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-col justify-between p-5 sm:p-6 space-y-4">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2 pr-8">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleLikePin(activePin.id)}
+                      className="flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs font-medium hover:bg-white/[0.08] transition"
+                    >
+                      <Heart
+                        className={`w-4 h-4 ${
+                          likedIds.includes(activePin.id)
+                            ? "fill-[#FF2442] text-[#FF2442]"
+                            : "text-white"
+                        }`}
+                      />
+                      <span>
+                        {(activePin.likes || 0) +
+                          (likedIds.includes(activePin.id) ? 1 : 0)}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(activePin.color || "#E60023");
+                        showToast(`Cor ${activePin.color || "#E60023"} copiada`);
+                      }}
+                      className="flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs text-white/75 hover:text-white transition"
+                    >
+                      <span
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: activePin.color || "#E60023" }}
+                      />
+                      <Copy className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => toggleSavePin(activePin)}
+                    className={`rounded-full px-4 py-2 text-xs font-semibold transition ${
+                      savedIds.includes(activePin.id)
+                        ? "bg-white text-[#08080A]"
+                        : "bg-[#E60023] text-white hover:brightness-110"
+                    }`}
+                  >
+                    {savedIds.includes(activePin.id) ? "Salvo" : "Salvar"}
+                  </button>
+                </div>
+
+                <div>
+                  <h2 className="text-xl font-bold text-white">{activePin.title}</h2>
+                  <p className="mt-1 text-xs text-white/65 leading-relaxed">
+                    {activePin.description}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
+                  <div>
+                    <p className="text-xs font-semibold text-white">{activePin.author}</p>
+                    <p className="text-[11px] text-white/50">{activePin.authorHandle}</p>
+                  </div>
+                  {activePin.externalUrl && (
+                    <a
+                      href={activePin.externalUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex items-center gap-1 text-xs text-[#FF5A70] hover:underline"
+                    >
+                      <span>Fonte</span>
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </div>
+
+                {boards.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={selectedBoardId}
+                      onChange={(e) => setSelectedBoardId(e.target.value)}
+                      className="flex-1 rounded-xl border border-white/12 bg-black/40 px-3 py-2 text-xs text-white outline-none"
+                    >
+                      {boards.map((b) => (
+                        <option key={b.id} value={b.id} className="bg-[#111116]">
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={() => addPinToBoard(selectedBoardId, activePin.id)}
+                      className="rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs font-medium hover:bg-white/[0.12] transition"
+                    >
+                      Adicionar à pasta
+                    </button>
+                  </div>
+                )}
+
+                <div className="space-y-2 pt-2 border-t border-white/10">
+                  <p className="text-xs font-semibold text-white/80 flex items-center gap-1.5">
+                    <MessageCircle className="w-3.5 h-3.5 text-[#FF2442]" />
+                    Comentários ({(commentsByPin[activePin.id] || []).length})
+                  </p>
+
+                  <div className="max-h-36 overflow-y-auto space-y-2 pr-1">
+                    {(commentsByPin[activePin.id] || []).map((c) => (
+                      <div
+                        key={c.id}
+                        className="rounded-xl bg-white/[0.04] px-3 py-2 text-xs"
+                      >
+                        <div className="flex items-center justify-between text-[11px] text-white/50 mb-0.5">
+                          <span className="font-semibold text-white/80">{c.author}</span>
+                          <span>{c.time}</span>
+                        </div>
+                        <p className="text-white/85">{c.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <form onSubmit={handleAddComment} className="flex items-center gap-2 pt-2">
+                <input
+                  type="text"
+                  value={newCommentText}
+                  onChange={(e) => setNewCommentText(e.target.value)}
+                  placeholder="Escreva um comentário..."
+                  className="flex-1 rounded-full border border-white/15 bg-black/40 px-3.5 py-2 text-xs text-white placeholder-white/40 outline-none focus:border-[#E60023]"
+                />
+                <button
+                  type="submit"
+                  className="rounded-full bg-[#E60023] p-2 text-white hover:brightness-110 transition"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==========================================
+          LIGHTBOX FULLSCREEN
+         ========================================== */}
+      {lightboxOpen && activePin && (
+        <div
+          onClick={() => setLightboxOpen(false)}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/95 p-4"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(false)}
+            className="absolute top-4 right-4 flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-2 text-xs text-white hover:bg-white/20 transition"
+          >
+            <Minimize2 className="w-4 h-4" />
+            Fechar
+          </button>
+          <img
+            src={activePin.image}
+            alt={activePin.title}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[92vh] max-w-[95vw] object-contain rounded-xl"
+          />
+        </div>
+      )}
+
+      {/* ==========================================
+          MODAL CRIAR PIN (UPLOAD REAL NO STORAGE)
+         ========================================== */}
+      {createOpen && (
+        <div
+          onClick={() => setCreateOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-6 backdrop-blur-md"
+        >
+          <form
+            onSubmit={handleCreatePin}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl border border-white/15 bg-[#111116] p-5 sm:p-6 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold">Publicar novo pin</h2>
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="rounded-full bg-white/[0.06] p-1.5 text-white/70 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingFile(true);
+              }}
+              onDragLeave={() => setIsDraggingFile(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingFile(false);
+                handleFileSelection(e.dataTransfer.files?.[0]);
+              }}
+              onClick={() => fileInputRef.current?.click()}
+              className={`cursor-pointer rounded-2xl border-2 border-dashed p-5 text-center transition ${
+                isDraggingFile
+                  ? "border-[#E60023] bg-[#E60023]/10"
+                  : "border-white/15 bg-white/[0.02] hover:border-white/30"
+              }`}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={(e) => handleFileSelection(e.target.files?.[0])}
+                className="hidden"
+              />
+
+              {uploadPreview ? (
+                <div className="space-y-2">
+                  <img
+                    src={uploadPreview}
+                    alt="Prévia do upload"
+                    className="mx-auto max-h-48 rounded-xl object-contain"
+                  />
+                  <p className="text-xs text-white/70">
+                    {uploadedFile?.name || "Imagem selecionada"} — clique para trocar
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-2 py-3">
+                  <Upload className="w-7 h-7 text-[#FF2442]" />
+                  <p className="text-xs font-medium text-white/85">
+                    Arraste uma foto aqui ou clique para escolher (JPG, PNG, WEBP até 10 MB)
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs text-white/70 mb-1">Título *</label>
+                <input
+                  type="text"
+                  required
+                  value={newTitle}
+                  onChange={(e) => setNewTitle(e.target.value)}
+                  placeholder="Ex.: Luz noturna em São Paulo"
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2 text-xs text-white outline-none focus:border-[#E60023]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs text-white/70 mb-1">Ou URL da imagem</label>
+                <input
+                  type="url"
+                  value={newImageUrl}
+                  onChange={(e) => setNewImageUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2 text-xs text-white outline-none focus:border-[#E60023]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs text-white/70 mb-1">Categoria</label>
+                <select
+                  value={newCategory}
+                  onChange={(e) => setNewCategory(e.target.value)}
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-xs text-white outline-none"
+                >
+                  {CATEGORIES.filter((c) => c !== "Tudo").map((c) => (
+                    <option key={c} value={c} className="bg-[#111116]">
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs text-white/70 mb-1">Proporção</label>
+                <select
+                  value={newAspect}
+                  onChange={(e) => setNewAspect(e.target.value)}
+                  className="w-full rounded-xl border border-white/15 bg-black/40 px-3 py-2 text-xs text-white outline-none"
+                >
+                  <option value="aspect-[3/4]" className="bg-[#111116]">3:4 Retrato</option>
+                  <option value="aspect-[2/3]" className="bg-[#111116]">2:3 Alto</option>
+                  <option value="aspect-[4/5]" className="bg-[#111116]">4:5 Clássico</option>
+                  <option value="aspect-square" className="bg-[#111116]">1:1 Quadrado</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs text-white/70 mb-1">Cor destaque</label>
+                <input
+                  type="color"
+                  value={newColor}
+                  onChange={(e) => setNewColor(e.target.value)}
+                  className="h-[34px] w-full rounded-xl border border-white/15 bg-black/40 p-1 cursor-pointer"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs text-white/70 mb-1">Tags (separadas por vírgula)</label>
+              <input
+                type="text"
+                value={newTags}
+                onChange={(e) => setNewTags(e.target.value)}
+                placeholder="neon, street, arquitetura"
+                className="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2 text-xs text-white outline-none focus:border-[#E60023]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs text-white/70 mb-1">Descrição</label>
+              <textarea
+                rows={2}
+                value={newDescription}
+                onChange={(e) => setNewDescription(e.target.value)}
+                placeholder="Conte algo sobre essa referência..."
+                className="w-full rounded-xl border border-white/15 bg-black/40 px-3.5 py-2 text-xs text-white outline-none focus:border-[#E60023]"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCreateOpen(false)}
+                className="rounded-full border border-white/15 px-4 py-2 text-xs text-white/75 hover:text-white"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={creatingPin}
+                className="rounded-full bg-[#E60023] px-5 py-2 text-xs font-semibold text-white hover:brightness-110 transition disabled:opacity-60"
+              >
+                {creatingPin ? "Publicando..." : "Publicar pin"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ==========================================
+          MODAL DE ATALHOS
+         ========================================== */}
+      {shortcutsOpen && (
+        <div
+          onClick={() => setShortcutsOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl border border-white/15 bg-[#111116] p-6 space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-bold text-base">Atalhos de teclado</h3>
+              <button
+                type="button"
+                onClick={() => setShortcutsOpen(false)}
+                className="text-white/60 hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-2 text-xs text-white/80">
+              <div className="flex justify-between rounded-xl bg-white/[0.04] px-3 py-2">
+                <span>Focar na busca</span>
+                <kbd className="font-mono text-[#FF5A70]">/</kbd>
+              </div>
+              <div className="flex justify-between rounded-xl bg-white/[0.04] px-3 py-2">
+                <span>Abrir modal de criar pin</span>
+                <kbd className="font-mono text-[#FF5A70]">C</kbd>
+              </div>
+              <div className="flex justify-between rounded-xl bg-white/[0.04] px-3 py-2">
+                <span>Fechar modais / pular intro</span>
+                <kbd className="font-mono text-[#FF5A70]">ESC</kbd>
+              </div>
+              <div className="flex justify-between rounded-xl bg-white/[0.04] px-3 py-2">
+                <span>Abrir atalhos</span>
+                <kbd className="font-mono text-[#FF5A70]">?</kbd>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {toast && (
+        <div className="fixed bottom-20 lg:bottom-6 right-4 z-[70] flex items-center gap-2 rounded-full border border-white/15 bg-[#14141B]/95 px-4 py-2.5 text-xs font-medium text-white shadow-2xl backdrop-blur-xl">
+          <Check className="w-4 h-4 text-[#FF2442]" />
+          <span>{toast.message}</span>
+        </div>
+      )}
+    </div>
   );
 }
