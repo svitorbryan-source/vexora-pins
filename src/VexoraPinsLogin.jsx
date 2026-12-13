@@ -86,17 +86,6 @@ const COLOR_FILTERS = [
   { id: "amber", label: "Âmbar", hex: "#F59E0B" },
 ];
 
-const TRENDING_TAGS = [
-  "neon street",
-  "minimalist interior",
-  "brutalist architecture",
-  "misty forest",
-  "streetwear editorial",
-  "abstract glass",
-  "tokyo night",
-  "nordic living room",
-];
-
 const CATEGORY_QUERIES = {
   Tudo: "aesthetic photography architecture minimalist neon nature",
   Arquitetura: "modern architecture brutalist building",
@@ -270,16 +259,14 @@ function mapPixabayPhoto(hit, index, categoryLabel = "Fotografia") {
           .join(" • ")
       : `${categoryLabel} #${hit.id}`;
 
-  const colorHex = index % 5 === 0 ? "#E60023" : index % 3 === 0 ? "#F4F1EA" : "#141416";
-
   return {
     id: `px-${hit.id}`,
     title: titleBase,
     category: categoryLabel,
     aspect,
-    color: colorHex,
-    colorTag: classifyColorTag(colorHex),
-    likes: Number(hit.likes || 40 + (index * 17) % 400),
+    color: null,
+    colorTag: "all",
+    likes: Number(hit.likes || 0),
     image: hit.webformatURL || hit.largeImageURL,
     previewImage: hit.webformatURL || hit.largeImageURL,
     author: authorName,
@@ -291,7 +278,7 @@ function mapPixabayPhoto(hit, index, categoryLabel = "Fotografia") {
         : "Fotografia real carregada ao vivo pela integração Pixabay.",
     tags: tagList.length > 0 ? tagList : [categoryLabel.toLowerCase(), "pixabay", "hd"],
     trendingScore: 75 + ((Number(hit.views || 1000) % 25)),
-    createdAt: Date.now() - index * 180000,
+    createdAt: Number(hit.created_at || 0),
     source: "pixabay",
     externalUrl: hit.pageURL || "",
   };
@@ -388,6 +375,7 @@ export default function VexoraPins() {
   const [pixabayPins, setPixabayPins] = useState([]);
   const [pixabayPage, setPixabayPage] = useState(1);
   const [pixabayLoading, setPixabayLoading] = useState(false);
+  const [pixabayError, setPixabayError] = useState("");
   const [pixabayHasMore, setPixabayHasMore] = useState(true);
   const [syncingCloud, setSyncingCloud] = useState(false);
 
@@ -436,7 +424,7 @@ export default function VexoraPins() {
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [searchHistory, setSearchHistory] = useState(
-    () => savedLocal?.searchHistory || ["neon street", "arquitetura", "minimalismo"]
+    () => savedLocal?.searchHistory || []
   );
   const [searchFocused, setSearchFocused] = useState(false);
   const [gridDensity, setGridDensity] = useState(() => savedLocal?.gridDensity || "comfortable");
@@ -627,7 +615,7 @@ export default function VexoraPins() {
   const fetchPixabayPage = useCallback(
     async ({ pageToLoad = 1, append = false, customQuery = "", category = "Tudo" }) => {
       if (!PIXABAY_API_KEY) {
-        console.error("Pixabay: VITE_PIXABAY_API_KEY não está configurada.");
+        setPixabayError("Busca indisponível no momento.");
         setPixabayHasMore(false);
         return;
       }
@@ -639,6 +627,7 @@ export default function VexoraPins() {
         : ++pixabayRequestRef.current;
 
       setPixabayLoading(true);
+      setPixabayError("");
 
       try {
         const q =
@@ -690,6 +679,7 @@ export default function VexoraPins() {
       } catch (error) {
         if (requestId === pixabayRequestRef.current) {
           console.error("Erro ao buscar imagens no Pixabay:", error);
+          setPixabayError("Não foi possível carregar os resultados. Tente novamente.");
           setPixabayHasMore(false);
         }
       } finally {
@@ -930,6 +920,9 @@ export default function VexoraPins() {
     const clean = searchQuery.trim();
     if (!clean) return;
     setDebouncedQuery(clean);
+    setActiveTab("explore");
+    setSelectedCategory("Tudo");
+    setSelectedColor("all");
     setSearchHistory((prev) => [clean, ...prev.filter((item) => item !== clean)].slice(0, 6));
     setSearchFocused(false);
   };
@@ -1137,18 +1130,14 @@ export default function VexoraPins() {
       if (selectedCategory !== "Tudo" && pin.category !== selectedCategory) {
         return false;
       }
-      if (selectedColor !== "all" && pin.colorTag !== selectedColor) {
+      if (q && pin.source !== "pixabay") {
         return false;
       }
-      // O Pixabay já aplicou a busca no servidor. Refiltrar seus resultados
-      // pela string completa (que pode não existir nas tags resumidas) remove
-      // justamente as fotos encontradas pela API.
-      if (q && pin.source !== "pixabay") {
-        const hay = `${pin.title} ${pin.category} ${pin.author} ${pin.description} ${(
-          pin.tags || []
-        ).join(" ")}`.toLowerCase();
-        if (!hay.includes(q)) return false;
+      if (!q && selectedColor !== "all" && pin.colorTag !== selectedColor) {
+        return false;
       }
+      // A busca usa exclusivamente os resultados retornados pela API.
+      // Pins curados e da comunidade nunca completam uma pesquisa com conteúdo alheio.
       return true;
     });
 
@@ -1398,7 +1387,7 @@ export default function VexoraPins() {
   return (
     <div className="min-h-screen bg-[#08080A] text-white flex flex-col">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#08080A]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1680px] items-center gap-2.5 sm:gap-4 px-3 sm:px-6 py-3">
+        <div className="mx-auto flex max-w-[1680px] items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2">
           <button
             type="button"
             onClick={() => {
@@ -1408,7 +1397,7 @@ export default function VexoraPins() {
             }}
             className="flex items-center gap-2.5 shrink-0 group"
           >
-            <VexoraBrandMark size={36} />
+            <VexoraBrandMark size={30} />
             <span className="hidden md:inline text-base font-bold tracking-tight">
               Vexora <span className="text-[#FF2442]">Pins</span>
             </span>
@@ -1441,7 +1430,7 @@ export default function VexoraPins() {
             })}
           </nav>
 
-          <form onSubmit={handleSearchSubmit} className="relative flex-1 max-w-2xl">
+          <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-0 max-w-2xl">
             <div className="flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.05] px-3.5 py-2 focus-within:border-[#E60023]/70 focus-within:bg-white/[0.08] transition">
               <Search className="w-4 h-4 text-white/50 shrink-0" />
               <input
@@ -1451,7 +1440,7 @@ export default function VexoraPins() {
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => setTimeout(() => setSearchFocused(false), 160)}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar fotos reais, estética, tags..."
+                placeholder="Buscar imagens..."
                 className="w-full bg-transparent text-xs sm:text-sm text-white placeholder-white/40 outline-none"
               />
               {searchQuery && (
@@ -1471,7 +1460,7 @@ export default function VexoraPins() {
               </kbd>
             </div>
 
-            {searchFocused && (searchHistory.length > 0 || TRENDING_TAGS.length > 0) && (
+            {searchFocused && searchHistory.length > 0 && !searchQuery.trim() && (
               <div className="absolute left-0 right-0 mt-2 rounded-2xl border border-white/12 bg-[#121217]/95 p-3.5 shadow-2xl backdrop-blur-xl z-40">
                 {searchHistory.length > 0 && (
                   <div className="mb-3">
@@ -1486,6 +1475,8 @@ export default function VexoraPins() {
                           onMouseDown={() => {
                             setSearchQuery(item);
                             setDebouncedQuery(item);
+                            setActiveTab("explore");
+                            setSearchFocused(false);
                           }}
                           className="rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs text-white/80 hover:border-[#E60023] hover:text-white transition"
                         >
@@ -1496,26 +1487,6 @@ export default function VexoraPins() {
                   </div>
                 )}
 
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-white/45 mb-2">
-                    Em alta no Pixabay
-                  </p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {TRENDING_TAGS.map((tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        onMouseDown={() => {
-                          setSearchQuery(tag);
-                          setDebouncedQuery(tag);
-                        }}
-                        className="rounded-full bg-[#E60023]/15 border border-[#E60023]/35 px-2.5 py-1 text-xs text-[#FF6B7E] hover:bg-[#E60023] hover:text-white transition"
-                      >
-                        #{tag}
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </div>
             )}
           </form>
@@ -1596,8 +1567,8 @@ export default function VexoraPins() {
         </div>
 
         {(activeTab === "home" || activeTab === "explore") && (
-          <div className="border-t border-white/[0.06] bg-[#08080A]/90">
-            <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-3 px-3 sm:px-6 py-2.5 overflow-x-auto no-scrollbar">
+          <div className="border-t border-white/[0.06] bg-[#08080A]/75">
+            <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-2 px-3 sm:px-5 py-1.5 overflow-x-auto no-scrollbar">
               <div className="flex items-center gap-1.5 shrink-0">
                 {CATEGORIES.map((cat) => {
                   const active = selectedCategory === cat;
@@ -1606,7 +1577,7 @@ export default function VexoraPins() {
                       key={cat}
                       type="button"
                       onClick={() => setSelectedCategory(cat)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition ${
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition ${
                         active
                           ? "bg-white text-[#08080A] font-semibold"
                           : "bg-white/[0.04] text-white/70 hover:bg-white/[0.09] hover:text-white"
@@ -1645,7 +1616,7 @@ export default function VexoraPins() {
                   })}
                 </div>
 
-                <div className="hidden xl:flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1">
+                {!debouncedQuery && <div className="hidden xl:flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1">
                   <SlidersHorizontal className="w-3.5 h-3.5 text-white/50 mr-1" />
                   {COLOR_FILTERS.map((c) => (
                     <button
@@ -1665,19 +1636,22 @@ export default function VexoraPins() {
                       }}
                     />
                   ))}
-                </div>
+                </div>}
               </div>
             </div>
           </div>
         )}
       </header>
 
-      <main className="mx-auto w-full max-w-[1680px] flex-1 px-3 sm:px-6 py-5 pb-24 lg:pb-12">
+      <main className="mx-auto w-full max-w-[1680px] flex-1 px-3 sm:px-5 py-3 pb-24 lg:pb-8">
         {(activeTab === "home" || activeTab === "explore" || activeTab === "saved") && (
           <>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-white/55">
-              <div className="text-xs text-white/50">
-                {filteredPins.length} {filteredPins.length === 1 ? "pin" : "pins"}
+            <div className="mb-3 flex min-h-6 flex-wrap items-center justify-between gap-2">
+              <div className="min-w-0 truncate text-[11px] text-white/50">
+                {debouncedQuery ? <>“{debouncedQuery}”</> : activeTab === "saved" ? "Salvos" : ""}
+              </div>
+              <div className="shrink-0 text-[11px] tabular-nums text-white/40">
+                {filteredPins.length}
               </div>
 
               {(selectedCategory !== "Tudo" ||
@@ -1698,27 +1672,38 @@ export default function VexoraPins() {
               )}
             </div>
 
-            {filteredPins.length === 0 ? (
-              <div className="my-12 rounded-3xl border border-white/10 bg-white/[0.02] p-10 text-center">
-                <p className="text-base font-semibold text-white">
-                  Nenhum pin encontrado com esses filtros
+            {filteredPins.length === 0 && pixabayLoading ? (
+              <div className="columns-2 gap-3 sm:columns-3 md:columns-4 lg:columns-5">
+                {Array.from({ length: 10 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className={`mb-3 break-inside-avoid animate-pulse rounded-2xl bg-white/[0.045] ${index % 3 === 0 ? "aspect-[3/4]" : index % 3 === 1 ? "aspect-[4/5]" : "aspect-[2/3]"}`}
+                  />
+                ))}
+              </div>
+            ) : filteredPins.length === 0 ? (
+              <div className="my-8 rounded-2xl border border-white/[0.08] bg-white/[0.02] px-5 py-10 text-center">
+                <p className="text-sm font-medium text-white/85">
+                  {pixabayError || (debouncedQuery ? `Nenhuma imagem encontrada para “${debouncedQuery}”` : "Nada por aqui ainda")}
                 </p>
-                <p className="mt-1 text-xs text-white/55">
-                  Tente outro termo na busca, limpe os filtros ou envie um novo pin.
+                <p className="mt-1 text-xs text-white/40">
+                  {debouncedQuery ? "Tente outro termo." : "Os resultados aparecerão aqui."}
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory("Tudo");
-                    setSelectedColor("all");
-                    setSearchQuery("");
-                    setDebouncedQuery("");
-                    setActiveTab("home");
-                  }}
-                  className="mt-4 rounded-full bg-[#E60023] px-5 py-2 text-xs font-semibold text-white hover:brightness-110 transition"
-                >
-                  Voltar ao feed
-                </button>
+                {debouncedQuery && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchQuery("");
+                      setDebouncedQuery("");
+                      setSelectedCategory("Tudo");
+                      setSelectedColor("all");
+                      setActiveTab("home");
+                    }}
+                    className="mt-4 rounded-full border border-white/15 px-4 py-2 text-[11px] text-white/65 transition hover:bg-white/[0.06] hover:text-white"
+                  >
+                    Limpar busca
+                  </button>
+                )}
               </div>
             ) : (
               <div className={gridColumnsClass}>
@@ -1741,6 +1726,10 @@ export default function VexoraPins() {
                           src={pin.image}
                           alt={pin.title}
                           loading="lazy"
+                          decoding="async"
+                          onError={(event) => {
+                            event.currentTarget.style.visibility = "hidden";
+                          }}
                           className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
                         />
 
@@ -1752,7 +1741,7 @@ export default function VexoraPins() {
                           </div>
                         )}
 
-                        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
                           <span className="rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur-md">
                             {pin.category}
                           </span>
@@ -1773,7 +1762,7 @@ export default function VexoraPins() {
                           </button>
                         </div>
 
-                        <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                        <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
                           <span className="truncate text-xs font-medium text-white/95 drop-shadow">
                             {pin.author}
                           </span>
@@ -1807,10 +1796,12 @@ export default function VexoraPins() {
                           >
                             {pin.title}
                           </button>
-                          <span
-                            className="h-2.5 w-2.5 rounded-full shrink-0 border border-white/20"
-                            style={{ backgroundColor: pin.color || "#E60023" }}
-                          />
+                          {pin.color && (
+                            <span
+                              className="h-2.5 w-2.5 rounded-full shrink-0 border border-white/20"
+                              style={{ backgroundColor: pin.color }}
+                            />
+                          )}
                         </div>
                       )}
                     </article>
@@ -2201,20 +2192,19 @@ export default function VexoraPins() {
                       </span>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(activePin.color || "#E60023");
-                        showToast(`Cor ${activePin.color || "#E60023"} copiada`);
-                      }}
-                      className="flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs text-white/75 hover:text-white transition"
-                    >
-                      <span
-                        className="h-3 w-3 rounded-full"
-                        style={{ backgroundColor: activePin.color || "#E60023" }}
-                      />
-                      <Copy className="w-3 h-3" />
-                    </button>
+                    {activePin.color && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(activePin.color);
+                          showToast(`Cor ${activePin.color} copiada`);
+                        }}
+                        className="flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3 py-1.5 text-xs text-white/75 hover:text-white transition"
+                      >
+                        <span className="h-3 w-3 rounded-full" style={{ backgroundColor: activePin.color }} />
+                        <Copy className="w-3 h-3" />
+                      </button>
+                    )}
                   </div>
 
                   <button
