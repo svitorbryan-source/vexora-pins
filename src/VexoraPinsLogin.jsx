@@ -40,7 +40,7 @@ import {
 // ==========================================
 const envUrl = import.meta.env?.VITE_SUPABASE_URL;
 const envAnon = import.meta.env?.VITE_SUPABASE_ANON_KEY;
-const PIXABAY_API_KEY = import.meta.env?.VITE_PIXABAY_API_KEY || "";
+const PIXABAY_API_KEY = (import.meta.env?.VITE_PIXABAY_API_KEY || "").trim();
 
 const supabaseUrl =
   envUrl && envUrl.startsWith("http")
@@ -483,6 +483,7 @@ export default function VexoraPins() {
   const searchInputRef = useRef(null);
   const fileInputRef = useRef(null);
   const loadMoreRef = useRef(null);
+  const pixabayRequestRef = useRef(0);
 
   const showToast = useCallback((message, type = "default") => {
     setToast({ id: Date.now() + Math.random(), message, type });
@@ -628,40 +629,74 @@ export default function VexoraPins() {
   const fetchPixabayPage = useCallback(
     async ({ pageToLoad = 1, append = false, customQuery = "", category = "Tudo" }) => {
       if (!PIXABAY_API_KEY) {
+        console.error("Pixabay: VITE_PIXABAY_API_KEY não está configurada.");
         setPixabayHasMore(false);
         return;
       }
+
+      // Cada nova busca invalida respostas antigas para evitar que resultados
+      // de uma pesquisa anterior sobrescrevam a pesquisa atual.
+      const requestId = append
+        ? pixabayRequestRef.current
+        : ++pixabayRequestRef.current;
+
       setPixabayLoading(true);
+
       try {
         const q =
-          customQuery ||
+          customQuery.trim() ||
           CATEGORY_QUERIES[category] ||
           CATEGORY_QUERIES.Tudo;
-        const url = `https://pixabay.com/api/?key=${encodeURIComponent(
-          PIXABAY_API_KEY
-        )}&q=${encodeURIComponent(q)}&image_type=photo&per_page=24&page=${pageToLoad}&safesearch=true`;
 
-        const res = await fetch(url);
-        if (!res.ok) throw new Error("Pixabay request failed");
+        const params = new URLSearchParams({
+          key: PIXABAY_API_KEY,
+          q,
+          image_type: "photo",
+          per_page: "24",
+          page: String(pageToLoad),
+          safesearch: "true",
+        });
+        const res = await fetch(`https://pixabay.com/api/?${params.toString()}`);
+
+        if (!res.ok) {
+          throw new Error(`Pixabay respondeu HTTP ${res.status}`);
+        }
+
         const data = await res.json();
-        const hits = Array.isArray(data.hits) ? data.hits : [];
+        if (data?.error) {
+          throw new Error(data.error);
+        }
 
-        const mapped = hits.map((hit, idx) =>
-          mapPixabayPhoto(hit, (pageToLoad - 1) * 24 + idx, category === "Tudo" ? "Fotografia" : category)
-        );
+        const hits = Array.isArray(data.hits) ? data.hits : [];
+        const mapped = hits
+          .filter((hit) => hit.largeImageURL || hit.webformatURL)
+          .map((hit, idx) =>
+            mapPixabayPhoto(
+              hit,
+              (pageToLoad - 1) * 24 + idx,
+              category === "Tudo" ? "Fotografia" : category
+            )
+          );
+
+        // Ignora respostas de buscas que já foram substituídas.
+        if (requestId !== pixabayRequestRef.current) return;
 
         setPixabayPins((prev) => {
           if (!append) return mapped;
-          const existingIds = new Set(prev.map((p) => p.id));
-          const uniqueNew = mapped.filter((p) => !existingIds.has(p.id));
-          return [...prev, ...uniqueNew];
+          const existingIds = new Set(prev.map((pin) => pin.id));
+          return [...prev, ...mapped.filter((pin) => !existingIds.has(pin.id))];
         });
         setPixabayPage(pageToLoad);
-        setPixabayHasMore(hits.length >= 12 && pageToLoad < 6);
-      } catch {
-        setPixabayHasMore(false);
+        setPixabayHasMore(hits.length === 24 && pageToLoad < 6);
+      } catch (error) {
+        if (requestId === pixabayRequestRef.current) {
+          console.error("Erro ao buscar imagens no Pixabay:", error);
+          setPixabayHasMore(false);
+        }
       } finally {
-        setPixabayLoading(false);
+        if (requestId === pixabayRequestRef.current) {
+          setPixabayLoading(false);
+        }
       }
     },
     []
@@ -1111,7 +1146,10 @@ export default function VexoraPins() {
       if (selectedColor !== "all" && pin.colorTag !== selectedColor) {
         return false;
       }
-      if (q) {
+      // O Pixabay já aplicou a busca no servidor. Refiltrar seus resultados
+      // pela string completa (que pode não existir nas tags resumidas) remove
+      // justamente as fotos encontradas pela API.
+      if (q && pin.source !== "pixabay") {
         const hay = `${pin.title} ${pin.category} ${pin.author} ${pin.description} ${(
           pin.tags || []
         ).join(" ")}`.toLowerCase();
