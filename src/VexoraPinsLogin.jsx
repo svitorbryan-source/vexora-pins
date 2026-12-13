@@ -382,7 +382,6 @@ export default function VexoraPins() {
   // 2. Autenticação & Usuário
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(false);
-  const [guestMode, setGuestMode] = useState(() => Boolean(savedLocal?.guestMode));
 
   // 3. Dados ao vivo (Supabase + Pixabay + Curadoria base)
   const [communityPins, setCommunityPins] = useState([]);
@@ -422,7 +421,7 @@ export default function VexoraPins() {
       savedLocal?.notifications || [
         {
           id: "n-1",
-          text: "Vexora Pins conectado ao Pixabay e Supabase.",
+          text: "Bem-vindo à comunidade Vexora Pins.",
           time: "agora",
           unread: true,
         },
@@ -608,7 +607,6 @@ export default function VexoraPins() {
       if (!active) return;
       setSession(nextSession);
       if (nextSession?.user) {
-        setGuestMode(false);
         const meta = nextSession.user.user_metadata || {};
         const discordName =
           meta.full_name || meta.name || meta.user_name || meta.preferred_username;
@@ -720,7 +718,6 @@ export default function VexoraPins() {
       localStorage.setItem(
         STORAGE_KEY_STATE,
         JSON.stringify({
-          guestMode,
           savedIds,
           savedPinSnapshots,
           likedIds,
@@ -739,7 +736,6 @@ export default function VexoraPins() {
       // ignora erro de quota
     }
   }, [
-    guestMode,
     savedIds,
     savedPinSnapshots,
     likedIds,
@@ -845,12 +841,10 @@ export default function VexoraPins() {
         options: redirectTo ? { redirectTo } : undefined,
       });
       if (error) {
-        setGuestMode(true);
-        showToast("Entrou em modo rápido no navegador");
+        showToast("Não foi possível iniciar o Discord. Tente novamente.");
       }
     } catch {
-      setGuestMode(true);
-      showToast("Entrou em modo rápido no navegador");
+      showToast("Falha ao conectar com o Discord. Tente novamente.");
     } finally {
       setAuthLoading(false);
     }
@@ -862,7 +856,6 @@ export default function VexoraPins() {
     } catch {
       // ignora
     }
-    setGuestMode(false);
     setSession(null);
     showToast("Sessão encerrada");
   };
@@ -1209,7 +1202,7 @@ export default function VexoraPins() {
     [filteredPins, activePinIndex]
   );
 
-  const isAuthenticated = Boolean(session?.user || guestMode);
+  const isAuthenticated = Boolean(session?.user);
 
   const gridColumnsClass =
     gridDensity === "compact"
@@ -1335,8 +1328,8 @@ export default function VexoraPins() {
               Olá.
             </h1>
 
-            <p className="mt-2 text-sm text-white/65">
-              Entre com sua conta para explorar, salvar e publicar pins.
+            <p className="mt-2 text-sm text-white/55">
+              Sua próxima inspiração começa aqui.
             </p>
 
             <button
@@ -1352,22 +1345,14 @@ export default function VexoraPins() {
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setGuestMode(true)}
-              className="mt-3 w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-white/75 hover:bg-white/[0.09] hover:text-white transition"
-            >
-              Explorar sem conta agora
-            </button>
-
-            <p className="mt-5 text-[11px] text-white/40">
-              Autenticação segura via Supabase • Developer Hz
+            <p className="mt-4 text-[11px] text-white/35">
+              Entre com sua conta Discord para continuar.
             </p>
           </div>
         </div>
 
-        <footer className="relative z-10 pb-5 text-center text-xs text-white/45">
-          Developer Hz • Vexora Pins
+        <footer className="relative z-10 pb-5 text-center text-[11px] tracking-wide text-white/35">
+          DEVELOPER HZ
         </footer>
       </div>
     );
@@ -1549,9 +1534,26 @@ export default function VexoraPins() {
                   : "border-white/10 bg-white/[0.04] hover:bg-white/[0.08]"
               }`}
             >
-              <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#FF1E38] to-[#7A0012] text-xs font-bold">
-                {profileName.charAt(0).toUpperCase()}
-              </div>
+              {session?.user?.user_metadata?.avatar_url ||
+                session?.user?.user_metadata?.picture ||
+                (session?.user?.user_metadata?.avatar && session?.user?.user_metadata?.provider_id
+                  ? `https://cdn.discordapp.com/avatars/${session.user.user_metadata.provider_id}/${session.user.user_metadata.avatar}.${String(session.user.user_metadata.avatar).startsWith("a_") ? "gif" : "png"}?size=128`
+                  : "") ? (
+                <img
+                  src={
+                    session.user.user_metadata.avatar_url ||
+                    session.user.user_metadata.picture ||
+                    `https://cdn.discordapp.com/avatars/${session.user.user_metadata.provider_id}/${session.user.user_metadata.avatar}.${String(session.user.user_metadata.avatar).startsWith("a_") ? "gif" : "png"}?size=128`
+                  }
+                  alt={profileName}
+                  referrerPolicy="no-referrer"
+                  className="h-7 w-7 rounded-full border border-white/15 object-cover"
+                />
+              ) : (
+                <div className="flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-[#FF1E38] to-[#7A0012] text-xs font-bold">
+                  {profileName.charAt(0).toUpperCase()}
+                </div>
+              )}
               <span className="hidden md:inline text-xs font-medium max-w-[110px] truncate">
                 {profileName}
               </span>
@@ -1640,26 +1642,8 @@ export default function VexoraPins() {
         {(activeTab === "home" || activeTab === "explore" || activeTab === "saved") && (
           <>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-white/55">
-              <div className="flex items-center gap-2">
-                <span>
-                  {filteredPins.length}{" "}
-                  {filteredPins.length === 1 ? "pin exibido" : "pins exibidos"}
-                </span>
-                {PIXABAY_API_KEY ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] text-emerald-300">
-                    Pixabay ativo
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-[11px] text-amber-300">
-                    Defina VITE_PIXABAY_API_KEY na Vercel
-                  </span>
-                )}
-                {session?.user && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[#E60023]/35 bg-[#E60023]/15 px-2.5 py-0.5 text-[11px] text-[#FF7B8E]">
-                    <ShieldCheck className="w-3 h-3" />
-                    {syncingCloud ? "Sincronizando..." : "Supabase conectado"}
-                  </span>
-                )}
+              <div className="text-xs text-white/50">
+                {filteredPins.length} {filteredPins.length === 1 ? "pin" : "pins"}
               </div>
 
               {(selectedCategory !== "Tudo" ||
