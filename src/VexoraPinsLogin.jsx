@@ -1192,6 +1192,15 @@ export default function VexoraPins() {
   );
 
   const isAuthenticated = Boolean(session?.user);
+  const discordMetadata = session?.user?.user_metadata || {};
+  const discordAvatarHash = discordMetadata.avatar;
+  const discordUserId = discordMetadata.provider_id || discordMetadata.sub;
+  const discordAvatarUrl =
+    discordMetadata.avatar_url ||
+    discordMetadata.picture ||
+    (discordAvatarHash && discordUserId
+      ? `https://cdn.discordapp.com/avatars/${discordUserId}/${discordAvatarHash}.${String(discordAvatarHash).startsWith("a_") ? "gif" : "png"}?size=128`
+      : "");
 
   const gridColumnsClass =
     gridDensity === "compact"
@@ -1539,17 +1548,9 @@ export default function VexoraPins() {
                   : "border-white/10 bg-white/[0.04] hover:bg-white/[0.08]"
               }`}
             >
-              {session?.user?.user_metadata?.avatar_url ||
-                session?.user?.user_metadata?.picture ||
-                (session?.user?.user_metadata?.avatar && session?.user?.user_metadata?.provider_id
-                  ? `https://cdn.discordapp.com/avatars/${session.user.user_metadata.provider_id}/${session.user.user_metadata.avatar}.${String(session.user.user_metadata.avatar).startsWith("a_") ? "gif" : "png"}?size=128`
-                  : "") ? (
+              {discordAvatarUrl ? (
                 <img
-                  src={
-                    session.user.user_metadata.avatar_url ||
-                    session.user.user_metadata.picture ||
-                    `https://cdn.discordapp.com/avatars/${session.user.user_metadata.provider_id}/${session.user.user_metadata.avatar}.${String(session.user.user_metadata.avatar).startsWith("a_") ? "gif" : "png"}?size=128`
-                  }
+                  src={discordAvatarUrl}
                   alt={profileName}
                   referrerPolicy="no-referrer"
                   className="h-7 w-7 rounded-full border border-white/15 object-cover"
@@ -1569,24 +1570,19 @@ export default function VexoraPins() {
         {(activeTab === "home" || activeTab === "explore") && (
           <div className="border-t border-white/[0.06] bg-[#08080A]/75">
             <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-2 px-3 sm:px-5 py-1.5 overflow-x-auto no-scrollbar">
-              <div className="flex items-center gap-1.5 shrink-0">
-                {CATEGORIES.map((cat) => {
-                  const active = selectedCategory === cat;
-                  return (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setSelectedCategory(cat)}
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition ${
-                        active
-                          ? "bg-white text-[#08080A] font-semibold"
-                          : "bg-white/[0.04] text-white/70 hover:bg-white/[0.09] hover:text-white"
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  );
-                })}
+              <div className="shrink-0">
+                <select
+                  aria-label="Categoria"
+                  value={selectedCategory}
+                  onChange={(event) => setSelectedCategory(event.target.value)}
+                  className="max-w-[132px] rounded-full border border-white/10 bg-white/[0.045] px-3 py-1.5 text-[11px] text-white/80 outline-none focus:border-[#E60023]/60"
+                >
+                  {CATEGORIES.map((category) => (
+                    <option key={category} value={category} className="bg-[#111116]">
+                      {category}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
@@ -1602,15 +1598,17 @@ export default function VexoraPins() {
                       <button
                         key={s.id}
                         type="button"
+                        title={s.label}
+                        aria-label={s.label}
                         onClick={() => setSortMode(s.id)}
-                        className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                        className={`flex items-center justify-center rounded-full p-2 text-[11px] font-medium transition ${
                           sortMode === s.id
                             ? "bg-[#E60023] text-white"
                             : "text-white/65 hover:text-white"
                         }`}
                       >
-                        <SIcon className="w-3 h-3" />
-                        <span className="hidden sm:inline">{s.label}</span>
+                        <SIcon className="w-3.5 h-3.5" />
+                        <span className="sr-only">{s.label}</span>
                       </button>
                     );
                   })}
@@ -1909,9 +1907,18 @@ export default function VexoraPins() {
           <div className="max-w-3xl mx-auto space-y-6 rounded-3xl border border-white/10 bg-[#111116] p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF1E38] to-[#7A0012] text-2xl font-bold">
-                  {profileName.charAt(0).toUpperCase()}
-                </div>
+                {discordAvatarUrl ? (
+                  <img
+                    src={discordAvatarUrl}
+                    alt={profileName}
+                    referrerPolicy="no-referrer"
+                    className="h-16 w-16 rounded-2xl border border-white/10 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FF1E38] to-[#7A0012] text-2xl font-bold">
+                    {profileName.charAt(0).toUpperCase()}
+                  </div>
+                )}
                 <div>
                   <h2 className="text-xl font-bold">{profileName}</h2>
                   <p className="text-xs text-white/55">
