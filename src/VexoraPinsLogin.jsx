@@ -267,8 +267,13 @@ function mapPixabayPhoto(hit, index, categoryLabel = "Fotografia") {
     color: null,
     colorTag: "all",
     likes: Number(hit.likes || 0),
-    image: hit.webformatURL || hit.largeImageURL,
-    previewImage: hit.webformatURL || hit.largeImageURL,
+    image: hit.largeImageURL || hit.webformatURL,
+    previewImage: hit.largeImageURL || hit.webformatURL,
+    imageWidth: Number(hit.imageWidth || 0),
+    imageHeight: Number(hit.imageHeight || 0),
+    aspectRatio: hit.imageWidth && hit.imageHeight
+      ? Number((hit.imageWidth / hit.imageHeight).toFixed(4))
+      : 0.75,
     author: authorName,
     authorHandle: cleanHandle,
     authorAvatar: hit.userImageURL || "",
@@ -640,6 +645,9 @@ export default function VexoraPins() {
           q,
           lang: "pt",
           image_type: "photo",
+          min_width: "640",
+          min_height: "480",
+          order: "popular",
           per_page: "24",
           page: String(pageToLoad),
           safesearch: "true",
@@ -1204,95 +1212,30 @@ export default function VexoraPins() {
 
   const gridColumnsClass =
     gridDensity === "compact"
-      ? "columns-2 sm:columns-3 md:columns-4 lg:columns-6 xl:columns-7 gap-3.5"
+      ? "columns-2 sm:columns-3 md:columns-4 lg:columns-5 xl:columns-6 gap-2.5 sm:gap-3"
       : gridDensity === "spacious"
-      ? "columns-1 sm:columns-2 md:columns-3 lg:columns-4 gap-6"
-      : "columns-2 sm:columns-3 md:columns-4 lg:columns-5 gap-4";
+      ? "columns-2 sm:columns-2 md:columns-3 lg:columns-4 gap-3 sm:gap-5"
+      : "columns-2 sm:columns-3 md:columns-4 lg:columns-5 gap-2.5 sm:gap-3.5";
 
   // ==========================================
   // 1. INTRO CINEMATOGRÁFICA (LADO A LADO)
   // ==========================================
   if (!introDone) {
     return (
-      <div
-        className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#060608] text-white overflow-hidden select-none transition-all duration-500 ${
-          introExiting ? "opacity-0 scale-105" : "opacity-100 scale-100"
-        }`}
-      >
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(230,0,35,0.22),transparent_65%)]" />
-
-        <button
-          type="button"
-          onClick={finishIntro}
-          className="fixed top-5 right-5 z-20 rounded-full border border-white/15 bg-white/[0.06] px-4 py-1.5 text-xs font-medium text-white/80 backdrop-blur-md hover:bg-white/[0.14] hover:text-white transition"
-        >
-          Pular
-        </button>
-
-        <button
-        type="button"
-        onClick={finishIntro}
-        className="absolute right-5 top-5 z-20 rounded-full border border-white/15 bg-white/[0.06] px-4 py-2 text-xs text-white/65 transition hover:bg-white/[0.12] hover:text-white"
-      >
-        Pular intro
-      </button>
-      <div className="relative z-10 flex flex-row items-center justify-center gap-3 sm:gap-4 px-4">
-          <span
-            className="text-lg sm:text-2xl font-semibold tracking-tight text-white/85"
-            style={{
-              animation: reducedMotionPref
-                ? "none"
-                : "vexoraWelcomeSlide 0.85s cubic-bezier(0.22, 1, 0.36, 1) both",
-            }}
-          >
-            Welcome
-          </span>
-
-          <span className="h-5 w-px bg-gradient-to-b from-transparent via-[#E60023] to-transparent opacity-80" />
-
-          <div
-            className="flex items-center gap-2.5 sm:gap-3"
-            style={{
-              animation: reducedMotionPref
-                ? "none"
-                : "vexoraBrandReveal 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both",
-            }}
-          >
-            <VexoraBrandMark size={42} />
-            <span className="text-xl sm:text-3xl font-bold tracking-tight text-white">
-              Vexora <span className="text-[#FF2442]">Pins</span>
-            </span>
+      <div className={`fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#08080A] text-white transition-opacity duration-500 ${introExiting ? "opacity-0" : "opacity-100"}`}>
+        <div className="absolute inset-0 opacity-20" aria-hidden="true">
+          <div className="grid h-full grid-cols-2 gap-2 p-2 sm:grid-cols-3">
+            {CURATED_BASE_PINS.map((pin) => <img key={pin.id} src={pin.image} alt="" className="h-full min-h-0 w-full rounded-2xl object-cover" />)}
           </div>
         </div>
-
-        <style>{`
-          @keyframes vexoraWelcomeSlide {
-            0% {
-              opacity: 0;
-              transform: translateX(-22px);
-              filter: blur(8px);
-            }
-            100% {
-              opacity: 1;
-              transform: translateX(0);
-              filter: blur(0);
-            }
-          }
-          @keyframes vexoraBrandReveal {
-            0% {
-              opacity: 0;
-              transform: translateX(22px) scale(0.96);
-              letter-spacing: 0.08em;
-              filter: blur(8px);
-            }
-            100% {
-              opacity: 1;
-              transform: translateX(0) scale(1);
-              letter-spacing: -0.02em;
-              filter: blur(0);
-            }
-          }
-        `}</style>
+        <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px]" />
+        <button type="button" onClick={finishIntro} className="absolute right-5 top-5 z-20 rounded-full px-4 py-2 text-sm text-white/70 transition hover:bg-white/10 hover:text-white">Pular</button>
+        <div className="relative z-10 flex flex-col items-center px-6 text-center" style={{ animation: reducedMotionPref ? "none" : "vexoraIntroReveal .9s cubic-bezier(.2,.8,.2,1) both" }}>
+          <VexoraBrandMark size={68} />
+          <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl">Vexora <span className="text-[#FF2442]">Pins</span></h1>
+          <p className="mt-3 text-sm text-white/65 sm:text-base">Ideias que combinam com você.</p>
+        </div>
+        <style>{`@keyframes vexoraIntroReveal { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }`}</style>
       </div>
     );
   }
@@ -1301,75 +1244,36 @@ export default function VexoraPins() {
   // 2. TELA INICIAL COM PAINEL CENTRALIZADO
   // ==========================================
   if (!isAuthenticated) {
-    const backgroundPins = [...CURATED_BASE_PINS, ...CURATED_BASE_PINS];
-
+    const backgroundPins = [...CURATED_BASE_PINS, ...CURATED_BASE_PINS, ...CURATED_BASE_PINS];
     return (
-      <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#070709] px-4 py-8 text-white">
+      <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#08080A] px-4 py-8 text-white">
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-          <div
-            className="absolute -left-[12%] top-[-8%] flex w-[124%] gap-3 opacity-35"
-            style={{ animation: reducedMotionPref ? "none" : "vexoraGalleryMove 48s linear infinite" }}
-          >
+          <div className="grid h-full grid-cols-2 gap-2 p-2 opacity-45 sm:grid-cols-3">
             {backgroundPins.map((pin, index) => (
-              <div key={`${pin.id}-top-${index}`} className="h-[34vh] min-h-40 w-44 shrink-0 overflow-hidden rounded-2xl border border-white/10 sm:w-60">
+              <div key={`${pin.id}-login-${index}`} className="min-h-[38vh] overflow-hidden rounded-2xl">
                 <img src={pin.image} alt="" loading="lazy" className="h-full w-full object-cover" />
               </div>
             ))}
           </div>
-          <div
-            className="absolute -right-[12%] bottom-[-7%] flex w-[124%] gap-3 opacity-25"
-            style={{ animation: reducedMotionPref ? "none" : "vexoraGalleryReverse 58s linear infinite" }}
-          >
-            {backgroundPins.slice().reverse().map((pin, index) => (
-              <div key={`${pin.id}-bottom-${index}`} className="h-[32vh] min-h-40 w-44 shrink-0 overflow-hidden rounded-2xl border border-white/10 sm:w-60">
-                <img src={pin.image} alt="" loading="lazy" className="h-full w-full object-cover" />
-              </div>
-            ))}
-          </div>
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(7,7,9,0.52),rgba(7,7,9,0.82)_48%,rgba(7,7,9,0.64))]" />
-          <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(230,0,35,0.16),transparent_58%)]" />
+          <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/75 to-black/80" />
         </div>
-
-        <section className="relative z-10 w-full max-w-sm rounded-[28px] border border-white/12 bg-[#101014]/85 p-7 shadow-[0_28px_100px_rgba(0,0,0,0.65)] backdrop-blur-2xl sm:p-8">
-          <div className="mb-8 flex flex-col items-center text-center">
-            <VexoraBrandMark size={54} />
-            <h1 className="mt-4 text-2xl font-semibold tracking-tight">
-              Vexora <span className="text-[#FF2442]">Pins</span>
-            </h1>
-            <p className="mt-1.5 text-sm text-white/50">Inspiração visual, do seu jeito.</p>
+        <section className="relative z-10 w-full max-w-[390px] rounded-[30px] border border-white/10 bg-[#111114]/85 px-7 py-9 text-center shadow-[0_24px_90px_rgba(0,0,0,.55)] backdrop-blur-xl sm:px-10">
+          <div className="mb-7 flex flex-col items-center">
+            <VexoraBrandMark size={58} />
+            <h1 className="mt-4 text-[30px] font-bold tracking-tight">Vexora <span className="text-[#FF2442]">Pins</span></h1>
+            <p className="mt-2 text-sm text-white/65">Descubra ideias. Salve inspirações.</p>
           </div>
-
-          <button
-            type="button"
-            onClick={handleDiscordLogin}
-            disabled={authLoading}
-            className="group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-2xl bg-[#5865F2] px-5 py-3.5 text-sm font-semibold text-white shadow-[0_10px_28px_rgba(88,101,242,0.22)] transition hover:bg-[#6875FF] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-          >
+          <button type="button" onClick={handleDiscordLogin} disabled={authLoading} className="group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-full bg-[#5865F2] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#6875FF] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
             <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
             <DiscordGlyph className="relative z-10 h-5 w-5" />
-            <span className="relative z-10">{authLoading ? "Conectando..." : "Entrar com Discord"}</span>
+            <span className="relative z-10">{authLoading ? "Conectando..." : "Continuar com Discord"}</span>
           </button>
-          <p className="mt-4 text-center text-[11px] text-white/35">Acesse suas imagens e coleções.</p>
+          <p className="mt-5 text-[11px] text-white/40">Encontre e guarde referências visuais.</p>
         </section>
-
-        <style>{`
-          @keyframes vexoraGalleryMove {
-            from { transform: translateX(0); }
-            to { transform: translateX(-50%); }
-          }
-          @keyframes vexoraGalleryReverse {
-            from { transform: translateX(-50%); }
-            to { transform: translateX(0); }
-          }
-          @media (prefers-reduced-motion: reduce) {
-            .vexora-gallery-motion { animation: none !important; }
-          }
-        `}</style>
       </div>
     );
   }
 
-  // ==========================================
   // 3. APLICAÇÃO PRINCIPAL (FEED + SUPABASE + PIXABAY)
   // ==========================================
   return (
@@ -1697,7 +1601,8 @@ export default function VexoraPins() {
                     >
                       <div
                         onClick={() => setActivePin(pin)}
-                        className={`relative w-full ${pin.aspect || "aspect-[3/4]"} overflow-hidden cursor-pointer bg-[#16161D]`}
+                        className="relative w-full overflow-hidden cursor-pointer bg-[#16161D]"
+                        style={{ aspectRatio: pin.aspectRatio || (pin.aspect === "aspect-square" ? 1 : pin.aspect === "aspect-[2/3]" ? "2 / 3" : pin.aspect === "aspect-[4/5]" ? "4 / 5" : "3 / 4") }}
                       >
                         <img
                           src={pin.image}
