@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 import {
   Search,
@@ -13,20 +13,27 @@ import {
   Check,
 } from "lucide-react";
 
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || "";
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
+const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL || "").trim();
+const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
 
-const supabase =
-  SUPABASE_URL && SUPABASE_ANON_KEY
-    ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        auth: {
-          flowType: "pkce",
-          autoRefreshToken: true,
-          persistSession: true,
-          detectSessionInUrl: true,
-        },
-      })
-    : null;
+let supabase = null;
+let supabaseInitError = "";
+
+try {
+  if (SUPABASE_URL && SUPABASE_ANON_KEY) {
+    supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      auth: {
+        flowType: "pkce",
+        autoRefreshToken: true,
+        persistSession: true,
+        detectSessionInUrl: true,
+      },
+    });
+  }
+} catch (err) {
+  supabaseInitError = err?.message || "Erro ao inicializar o cliente Supabase.";
+  console.error("Supabase init error:", err);
+}
 
 const PINS_DATA = [
   { id: 1, title: "Editorial Shadow", category: "Moda", author: "Elena Vance", aspect: "aspect-[3/4]", url: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=600&auto=format&fit=crop&q=80" },
@@ -80,6 +87,44 @@ const PINS_DATA = [
 ];
 
 const CATEGORIES = ["Todos", "Moda", "Arquitetura", "Carros", "Cyber", "Tech", "Arte", "Natureza"];
+
+class ErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: "" };
+  }
+
+  static getDerivedStateFromError(error) {
+    return {
+      hasError: true,
+      message: error?.message || "Erro inesperado ao renderizar a página.",
+    };
+  }
+
+  componentDidCatch(error) {
+    console.error("Vexora Pins runtime error:", error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-[#080808] text-white flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-2xl bg-[#111] border border-[#E60023]/40 p-6 space-y-3">
+            <h2 className="text-lg font-bold text-[#ff4d67]">Erro no Vexora Pins</h2>
+            <p className="text-sm text-neutral-300 break-words">{this.state.message}</p>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-xl bg-[#E60023] text-white text-sm font-semibold cursor-pointer"
+            >
+              Recarregar
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function VexoraLogo({ size = 40 }) {
   return (
@@ -160,7 +205,6 @@ function MasonryBackground() {
         })}
       </div>
 
-      {/* Camadas de vinheta dark-luxury */}
       <div className="absolute inset-0 bg-gradient-to-b from-[#080808]/90 via-[#080808]/55 to-[#080808]/95" />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(230,0,35,0.14)_0%,rgba(8,8,8,0.88)_65%,#080808_100%)]" />
     </div>
@@ -169,18 +213,20 @@ function MasonryBackground() {
 
 function CinematicIntro({ onComplete }) {
   const [stage, setStage] = useState("enter");
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
-    const t1 = setTimeout(() => setStage("hold"), 120);
-    const t2 = setTimeout(() => setStage("exit"), 2700);
-    const t3 = setTimeout(() => onComplete(), 3450);
+    const t1 = setTimeout(() => setStage("hold"), 100);
+    const t2 = setTimeout(() => setStage("exit"), 2600);
+    const t3 = setTimeout(() => onCompleteRef.current?.(), 3300);
 
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
       clearTimeout(t3);
     };
-  }, [onComplete]);
+  }, []);
 
   return (
     <div
@@ -188,11 +234,9 @@ function CinematicIntro({ onComplete }) {
         stage === "exit" ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
-      {/* Brilho sutil carmesim */}
       <div className="absolute w-[460px] h-[460px] rounded-full bg-[#E60023]/15 blur-[130px] pointer-events-none" />
 
       <div className="relative z-10 flex flex-col sm:flex-row items-center justify-center gap-6 sm:gap-10 px-6">
-        {/* Lado esquerdo: Logo + Vexora Pins */}
         <div
           className={`flex items-center gap-4 transition-all duration-1000 ease-out ${
             stage === "enter"
@@ -211,7 +255,6 @@ function CinematicIntro({ onComplete }) {
           </div>
         </div>
 
-        {/* Divisor vertical */}
         <div
           className={`hidden sm:block w-px bg-gradient-to-b from-transparent via-[#E60023]/70 to-transparent transition-all duration-1000 delay-200 ${
             stage === "enter" ? "h-0 opacity-0" : "h-16 opacity-100"
@@ -223,7 +266,6 @@ function CinematicIntro({ onComplete }) {
           }`}
         />
 
-        {/* Lado direito: Welcome */}
         <div
           className={`flex flex-col items-center sm:items-start transition-all duration-1000 delay-300 ease-out ${
             stage === "enter"
@@ -240,7 +282,6 @@ function CinematicIntro({ onComplete }) {
         </div>
       </div>
 
-      {/* Linha de progresso cinematográfica */}
       <div className="absolute bottom-10 left-1/2 -translate-x-1/2 w-40 h-[2px] bg-white/10 rounded-full overflow-hidden">
         <div className="h-full bg-gradient-to-r from-[#8B0015] via-[#E60023] to-[#ff4d67] vexora-intro-bar" />
       </div>
@@ -256,10 +297,14 @@ function AuthenticatedFeed({ session, onSignOut }) {
   const [onlySaved, setOnlySaved] = useState(false);
   const [selectedPin, setSelectedPin] = useState(null);
 
-  const user = session.user;
+  const user = session?.user;
   const meta = user?.user_metadata || {};
   const displayName =
-    meta.full_name || meta.name || meta.custom_claims?.global_name || user?.email || "Membro Vexora";
+    meta.full_name ||
+    meta.name ||
+    meta.custom_claims?.global_name ||
+    user?.email ||
+    "Membro Vexora";
   const avatarUrl = meta.avatar_url || meta.picture || "";
 
   const filteredPins = useMemo(() => {
@@ -294,7 +339,6 @@ function AuthenticatedFeed({ session, onSignOut }) {
 
   return (
     <div className="min-h-screen bg-[#080808] text-white flex flex-col">
-      {/* Navbar fixa */}
       <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#080808]/85 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 shrink-0">
@@ -356,7 +400,6 @@ function AuthenticatedFeed({ session, onSignOut }) {
           </div>
         </div>
 
-        {/* Categorias */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-3 flex items-center gap-2 overflow-x-auto no-scrollbar">
           {CATEGORIES.map((cat) => (
             <button
@@ -374,7 +417,6 @@ function AuthenticatedFeed({ session, onSignOut }) {
         </div>
       </header>
 
-      {/* Grid Masonry */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
         {filteredPins.length === 0 ? (
           <div className="py-24 text-center text-neutral-500">
@@ -442,7 +484,6 @@ function AuthenticatedFeed({ session, onSignOut }) {
         Vexora Pins • <span className="text-neutral-400 font-medium">Developer Hz</span>
       </footer>
 
-      {/* Modal de visualização em alta resolução */}
       {selectedPin && (
         <div
           onClick={() => setSelectedPin(null)}
@@ -509,13 +550,13 @@ function AuthenticatedFeed({ session, onSignOut }) {
   );
 }
 
-export default function VexoraPinsLogin() {
+function VexoraPinsApp() {
   const [showIntro, setShowIntro] = useState(true);
   const [introKey, setIntroKey] = useState(0);
   const [session, setSession] = useState(null);
   const [checkingSession, setCheckingSession] = useState(true);
   const [authLoading, setAuthLoading] = useState(false);
-  const [errorMsg, setErrorMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState(supabaseInitError);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -536,15 +577,22 @@ export default function VexoraPinsLogin() {
       return;
     }
 
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (error) {
-        setErrorMsg(error.message);
-      } else if (data?.session) {
-        setSession(data.session);
-        setShowIntro(false);
-      }
-      setCheckingSession(false);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (error) {
+          setErrorMsg(error.message);
+        } else if (data?.session) {
+          setSession(data.session);
+          setShowIntro(false);
+        }
+      })
+      .catch((err) => {
+        setErrorMsg(err?.message || "Erro ao verificar sessão.");
+      })
+      .finally(() => {
+        setCheckingSession(false);
+      });
 
     const {
       data: { subscription },
@@ -566,7 +614,8 @@ export default function VexoraPinsLogin() {
     setErrorMsg("");
     if (!supabase) {
       setErrorMsg(
-        "Variáveis VITE_SUPABASE_URL ou VITE_SUPABASE_ANON_KEY não configuradas no ambiente."
+        supabaseInitError ||
+          "Variáveis VITE_SUPABASE_URL ou VITE_SUPABASE_ANON_KEY não configuradas na Vercel."
       );
       return;
     }
@@ -631,7 +680,7 @@ export default function VexoraPinsLogin() {
           animation-iteration-count: infinite;
         }
         .vexora-intro-bar {
-          animation: vexoraIntroBar 2.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+          animation: vexoraIntroBar 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
         .no-scrollbar::-webkit-scrollbar {
           display: none;
@@ -648,7 +697,6 @@ export default function VexoraPinsLogin() {
         <CinematicIntro key={introKey} onComplete={() => setShowIntro(false)} />
       )}
 
-      {/* Topo */}
       <header className="relative z-20 w-full max-w-7xl mx-auto px-5 sm:px-8 pt-6 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <VexoraLogo size={36} />
@@ -666,7 +714,6 @@ export default function VexoraPinsLogin() {
         </button>
       </header>
 
-      {/* Card central de login */}
       <main className="relative z-20 flex-1 flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-[410px] rounded-[28px] bg-[#0D0D0D]/80 backdrop-blur-2xl border border-white/[0.1] shadow-[0_30px_90px_rgba(0,0,0,0.85)] p-7 sm:p-9">
           <div className="flex flex-col items-center text-center">
@@ -713,7 +760,6 @@ export default function VexoraPinsLogin() {
         </div>
       </main>
 
-      {/* Rodapé */}
       <footer className="relative z-20 pb-6 px-4 text-center">
         <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-black/50 border border-white/[0.07] backdrop-blur-md text-[11px] tracking-wider uppercase text-neutral-400">
           <span className="w-1.5 h-1.5 rounded-full bg-[#E60023]" />
@@ -721,5 +767,13 @@ export default function VexoraPinsLogin() {
         </span>
       </footer>
     </div>
+  );
+}
+
+export default function VexoraPinsLogin() {
+  return (
+    <ErrorBoundary>
+      <VexoraPinsApp />
+    </ErrorBoundary>
   );
 }
