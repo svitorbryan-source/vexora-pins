@@ -280,7 +280,7 @@ function mapPixabayPhoto(hit, index, categoryLabel = "Fotografia") {
     color: colorHex,
     colorTag: classifyColorTag(colorHex),
     likes: Number(hit.likes || 40 + (index * 17) % 400),
-    image: hit.largeImageURL || hit.webformatURL,
+    image: hit.webformatURL || hit.largeImageURL,
     previewImage: hit.webformatURL || hit.largeImageURL,
     author: authorName,
     authorHandle: cleanHandle,
@@ -651,6 +651,7 @@ export default function VexoraPins() {
         const params = new URLSearchParams({
           key: PIXABAY_API_KEY,
           q,
+          lang: "pt",
           image_type: "photo",
           per_page: "24",
           page: String(pageToLoad),
