@@ -1221,21 +1221,30 @@ export default function VexoraPins() {
   // 1. INTRO CINEMATOGRÁFICA (LADO A LADO)
   // ==========================================
   if (!introDone) {
+    const introPins = [...CURATED_BASE_PINS, ...CURATED_BASE_PINS, ...CURATED_BASE_PINS];
     return (
       <div className={`fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-[#08080A] text-white transition-opacity duration-500 ${introExiting ? "opacity-0" : "opacity-100"}`}>
-        <div className="absolute inset-0 opacity-20" aria-hidden="true">
-          <div className="grid h-full grid-cols-2 gap-2 p-2 sm:grid-cols-3">
-            {CURATED_BASE_PINS.map((pin) => <img key={pin.id} src={pin.image} alt="" className="h-full min-h-0 w-full rounded-2xl object-cover" />)}
-          </div>
+        <div className="pointer-events-none absolute inset-0 flex gap-2 overflow-hidden px-1 opacity-55" aria-hidden="true">
+          {[0, 1, 2].map((column) => (
+            <div key={column} className="flex h-[140%] min-w-0 flex-1 flex-col gap-2" style={{ transform: column % 2 ? "translateY(-8%)" : "translateY(-2%)", animation: reducedMotionPref ? "none" : `vexoraIntroDrift ${34 + column * 7}s linear infinite ${column === 1 ? "reverse" : "normal"}` }}>
+              {introPins.filter((_, index) => index % 3 === column).map((pin, index) => (
+                <img key={`${pin.id}-intro-${index}`} src={pin.image} alt="" className="h-[29vh] w-full shrink-0 rounded-xl object-cover sm:rounded-2xl" />
+              ))}
+            </div>
+          ))}
         </div>
-        <div className="absolute inset-0 bg-black/65 backdrop-blur-[2px]" />
-        <button type="button" onClick={finishIntro} className="absolute right-5 top-5 z-20 rounded-full px-4 py-2 text-sm text-white/70 transition hover:bg-white/10 hover:text-white">Pular</button>
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,.58),rgba(0,0,0,.78))] backdrop-blur-[2px]" />
+        <button type="button" onClick={finishIntro} className="absolute right-5 top-5 z-20 rounded-full px-4 py-2 text-sm text-white/75 transition hover:bg-white/10 hover:text-white">Pular</button>
         <div className="relative z-10 flex flex-col items-center px-6 text-center" style={{ animation: reducedMotionPref ? "none" : "vexoraIntroReveal .9s cubic-bezier(.2,.8,.2,1) both" }}>
           <VexoraBrandMark size={68} />
           <h1 className="mt-5 text-4xl font-bold tracking-tight sm:text-5xl">Vexora <span className="text-[#FF2442]">Pins</span></h1>
-          <p className="mt-3 text-sm text-white/65 sm:text-base">Ideias que combinam com você.</p>
+          <p className="mt-3 text-sm text-white/70 sm:text-base">Encontre. Salve. Inspire-se.</p>
         </div>
-        <style>{`@keyframes vexoraIntroReveal { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }`}</style>
+        <style>{`
+          @keyframes vexoraIntroReveal { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+          @keyframes vexoraIntroDrift { from { translate: 0 0; } to { translate: 0 -29%; } }
+          @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+        `}</style>
       </div>
     );
   }
@@ -1247,29 +1256,31 @@ export default function VexoraPins() {
     const backgroundPins = [...CURATED_BASE_PINS, ...CURATED_BASE_PINS, ...CURATED_BASE_PINS];
     return (
       <div className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#08080A] px-4 py-8 text-white">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-          <div className="grid h-full grid-cols-2 gap-2 p-2 opacity-45 sm:grid-cols-3">
-            {backgroundPins.map((pin, index) => (
-              <div key={`${pin.id}-login-${index}`} className="min-h-[38vh] overflow-hidden rounded-2xl">
-                <img src={pin.image} alt="" loading="lazy" className="h-full w-full object-cover" />
-              </div>
-            ))}
-          </div>
-          <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/75 to-black/80" />
+        <div className="pointer-events-none absolute inset-0 flex gap-2 overflow-hidden px-1 opacity-50" aria-hidden="true">
+          {[0, 1, 2].map((column) => (
+            <div key={column} className="flex h-[140%] min-w-0 flex-1 flex-col gap-2" style={{ animation: reducedMotionPref ? "none" : `vexoraLoginDrift ${38 + column * 6}s linear infinite ${column === 1 ? "reverse" : "normal"}` }}>
+              {backgroundPins.filter((_, index) => index % 3 === column).map((pin, index) => (
+                <div key={`${pin.id}-login-${index}`} className="h-[30vh] shrink-0 overflow-hidden rounded-xl sm:rounded-2xl">
+                  <img src={pin.image} alt="" loading="lazy" className="h-full w-full object-cover" />
+                </div>
+              ))}
+            </div>
+          ))}
+          <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/75 to-black/80" />
         </div>
-        <section className="relative z-10 w-full max-w-[390px] rounded-[30px] border border-white/10 bg-[#111114]/85 px-7 py-9 text-center shadow-[0_24px_90px_rgba(0,0,0,.55)] backdrop-blur-xl sm:px-10">
+        <section className="relative z-10 w-full max-w-[370px] rounded-[28px] border border-white/10 bg-[#111114]/85 px-7 py-8 text-center shadow-[0_24px_90px_rgba(0,0,0,.55)] backdrop-blur-xl sm:px-9">
           <div className="mb-7 flex flex-col items-center">
-            <VexoraBrandMark size={58} />
-            <h1 className="mt-4 text-[30px] font-bold tracking-tight">Vexora <span className="text-[#FF2442]">Pins</span></h1>
-            <p className="mt-2 text-sm text-white/65">Descubra ideias. Salve inspirações.</p>
+            <VexoraBrandMark size={54} />
+            <h1 className="mt-4 text-[28px] font-bold tracking-tight">Vexora <span className="text-[#FF2442]">Pins</span></h1>
+            <p className="mt-2 text-sm text-white/65">Ideias para salvar e descobrir.</p>
           </div>
           <button type="button" onClick={handleDiscordLogin} disabled={authLoading} className="group relative flex w-full items-center justify-center gap-3 overflow-hidden rounded-full bg-[#5865F2] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#6875FF] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60">
             <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
             <DiscordGlyph className="relative z-10 h-5 w-5" />
             <span className="relative z-10">{authLoading ? "Conectando..." : "Continuar com Discord"}</span>
           </button>
-          <p className="mt-5 text-[11px] text-white/40">Encontre e guarde referências visuais.</p>
         </section>
+        <style>{`@keyframes vexoraLoginDrift { from { translate: 0 0; } to { translate: 0 -29%; } }`}</style>
       </div>
     );
   }
@@ -1980,29 +1991,16 @@ export default function VexoraPins() {
         )}
       </main>
 
-      <nav className="fixed bottom-0 inset-x-0 z-30 flex lg:hidden items-center justify-around border-t border-white/10 bg-[#08080A]/92 backdrop-blur-xl py-2">
-        {[
-          { id: "home", label: "Início", icon: LayoutGrid },
-          { id: "explore", label: "Explorar", icon: Compass },
-          { id: "boards", label: "Pastas", icon: FolderHeart },
-          { id: "saved", label: "Salvos", icon: Bookmark },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 px-3 py-1 text-[11px] font-medium ${
-                active ? "text-[#FF2442]" : "text-white/60"
-              }`}
-            >
-              <Icon className="w-5 h-5" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
+      <nav className="fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[22px] border border-white/[0.08] bg-black/90 p-1.5 shadow-[0_8px_35px_rgba(0,0,0,.55)] backdrop-blur-xl lg:hidden" aria-label="Navegação principal">
+        <button type="button" onClick={() => setActiveTab("home")} aria-label="Início" title="Início" className={`flex h-14 w-14 items-center justify-center rounded-[17px] transition ${activeTab === "home" ? "bg-[#252529] text-white" : "text-white/75 hover:bg-white/10"}`}>
+          <LayoutGrid className="h-6 w-6" />
+        </button>
+        <button type="button" onClick={() => { setActiveTab("explore"); searchInputRef.current?.focus(); }} aria-label="Pesquisar" title="Pesquisar" className={`flex h-14 w-14 items-center justify-center rounded-[17px] transition ${activeTab === "explore" ? "bg-[#252529] text-white" : "text-white/75 hover:bg-white/10"}`}>
+          <Search className="h-6 w-6" />
+        </button>
+        <button type="button" onClick={() => setActiveTab("profile")} aria-label="Perfil" title="Perfil" className={`flex h-14 w-14 items-center justify-center overflow-hidden rounded-[17px] transition ${activeTab === "profile" ? "bg-[#252529] ring-1 ring-white/20" : "bg-white/[0.06] hover:bg-white/10"}`}>
+          {discordAvatarUrl ? <img src={discordAvatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" /> : <User className="h-6 w-6 text-white/80" />}
+        </button>
       </nav>
 
       {/* ==========================================
