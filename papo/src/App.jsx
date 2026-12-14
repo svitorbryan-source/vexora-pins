@@ -1,30 +1,9 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight, Eye, EyeOff, MessageCircle, Heart, Send, Plus,
-  Search, Compass, Bell, UserRound, LogOut, ImagePlus, MoreHorizontal,
-  Sparkles, X
+  Search, Compass, Bell, UserRound, LogOut, MoreHorizontal, Sparkles, X
 } from "lucide-react";
-
-const demoPosts = [
-  {
-    id: 1, user: "marina", handle: "@marina", time: "há 12 min",
-    avatar: "M", tone: "lavender",
-    text: "Qual música vocês conseguem ouvir 100 vezes sem enjoar?",
-    topic: "Música", likes: 28, comments: 14,
-  },
-  {
-    id: 2, user: "caio", handle: "@caio", time: "há 38 min",
-    avatar: "C", tone: "blue",
-    text: "Às vezes a melhor parte de conhecer um lugar novo é não ter nenhum plano.",
-    topic: "Cotidiano", likes: 19, comments: 6,
-  },
-  {
-    id: 3, user: "bia", handle: "@bia", time: "há 1 h",
-    avatar: "B", tone: "pink",
-    text: "Me indiquem um filme que começa normal e termina fazendo você repensar tudo.",
-    topic: "Filmes", likes: 42, comments: 21,
-  },
-];
+import { supabase, isSupabaseConfigured } from "./lib/supabase.js";
 
 function Brand({ small = false }) {
   return <div className={`brand ${small ? "brand-small" : ""}`}><span className="brand-mark">p.</span><span>papo</span></div>;
@@ -50,11 +29,10 @@ function Auth({ mode, setMode, onSubmit, error, busy }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [accepted, setAccepted] = useState(false);
 
   function submit(e) {
     e.preventDefault();
-    onSubmit({ username: username.trim(), password, mode });
+    onSubmit({ username: username.trim().toLowerCase(), password, mode });
   }
 
   return (
@@ -67,17 +45,18 @@ function Auth({ mode, setMode, onSubmit, error, busy }) {
           <p>{mode === "register" ? "Escolha seu usuário e uma senha." : "Continue de onde a conversa parou."}</p>
         </div>
         <div className="auth-tabs">
-          <button className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Entrar</button>
-          <button className={mode === "register" ? "active" : ""} onClick={() => setMode("register")}>Criar conta</button>
+          <button type="button" className={mode === "login" ? "active" : ""} onClick={() => setMode("login")}>Entrar</button>
+          <button type="button" className={mode === "register" ? "active" : ""} onClick={() => setMode("register")}>Criar conta</button>
         </div>
         <form onSubmit={submit} className="auth-form">
           <label>Nome de usuário</label>
           <div className="field-wrap"><span className="field-prefix">@</span><input value={username} onChange={e => setUsername(e.target.value)} placeholder="seuusuario" autoComplete="username" minLength={3} maxLength={20} required /></div>
           <label>Senha</label>
-          <div className="field-wrap"><input value={password} onChange={e => setPassword(e.target.value)} placeholder="Sua senha" type={showPassword ? "text" : "password"} autoComplete={mode === "register" ? "new-password" : "current-password"} minLength={8} required /><button type="button" className="visibility-button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div>
+          <div className="field-wrap"><input value={password} onChange={e => setPassword(e.target.value)} placeholder="Sua senha" type={showPassword ? "text" : "password"} autoComplete={mode === "register" ? "new-password" : "current-password"} minLength={8} maxLength={72} required /><button type="button" className="visibility-button" onClick={() => setShowPassword(v => !v)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div>
           {mode === "register" && <p className="field-hint">Use pelo menos 8 caracteres. Não haverá recuperação de senha.</p>}
           {error && <div className="auth-error"><X size={15} />{error}</div>}
-          <button className="primary-button auth-submit" disabled={busy}>{busy ? "Aguarde..." : mode === "register" ? "Criar conta" : "Entrar"} <ArrowRight size={17} /></button>
+          <button className="primary-button auth-submit" disabled={busy || !isSupabaseConfigured}>{busy ? "Aguarde..." : mode === "register" ? "Criar conta" : "Entrar"} <ArrowRight size={17} /></button>
+          {!isSupabaseConfigured && <div className="auth-error">Configuração do servidor pendente. O cadastro ainda não está disponível.</div>}
         </form>
         <p className="auth-switch">{mode === "register" ? "Já tem uma conta?" : "Ainda não tem uma conta?"} <button onClick={() => setMode(mode === "register" ? "login" : "register")}>{mode === "register" ? "Entrar" : "Cadastre-se"}</button></p>
       </section>
@@ -86,21 +65,76 @@ function Auth({ mode, setMode, onSubmit, error, busy }) {
   );
 }
 
-function Feed({ onLogout }) {
-  const [posts, setPosts] = useState(demoPosts);
+function Feed({ user, onLogout }) {
+  const [posts, setPosts] = useState([]);
+  const [profile, setProfile] = useState(null);
   const [draft, setDraft] = useState("");
   const [liked, setLiked] = useState([]);
   const [active, setActive] = useState("Para você");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
-  const visible = posts.filter(p => (p.text + p.user + p.topic).toLowerCase().includes(search.toLowerCase()));
+  const [loading, setLoading] = useState(true);
+  const [publishing, setPublishing] = useState(false);
 
-  function publish() {
-    if (!draft.trim()) return;
-    setPosts([{ id: Date.now(), user: "voce", handle: "@voce", time: "agora", avatar: "V", tone: "lavender", text: draft.trim(), topic: "Geral", likes: 0, comments: 0 }, ...posts]);
+  const username = profile?.username || user.user_metadata?.username || user.email?.split("@")[0] || "usuario";
+  const visible = useMemo(() => posts.filter(p => (p.content + p.username + p.topic).toLowerCase().includes(search.toLowerCase())), [posts, search]);
+
+  async function loadFeed() {
+    setLoading(true);
+    const [{ data: myProfile }, { data: postRows, error: postError }] = await Promise.all([
+      supabase.from("papo_profiles").select("username,display_name,avatar_url,bio").eq("user_id", user.id).maybeSingle(),
+      supabase.from("papo_posts").select("id,user_id,content,topic,created_at").order("created_at", { ascending: false }).limit(60),
+    ]);
+    if (myProfile) setProfile(myProfile);
+    if (postError) {
+      setNotice("Não foi possível carregar as publicações.");
+      setLoading(false);
+      return;
+    }
+    const ids = [...new Set((postRows || []).map(p => p.user_id))];
+    const [profilesRes, likesRes, commentsRes, myLikesRes] = ids.length ? await Promise.all([
+      supabase.from("papo_profiles").select("user_id,username,display_name,avatar_url").in("user_id", ids),
+      supabase.from("papo_likes").select("post_id").in("post_id", (postRows || []).map(p => p.id)),
+      supabase.from("papo_comments").select("post_id").in("post_id", (postRows || []).map(p => p.id)),
+      supabase.from("papo_likes").select("post_id").eq("user_id", user.id).in("post_id", (postRows || []).map(p => p.id)),
+    ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
+    const profileMap = new Map((profilesRes.data || []).map(p => [p.user_id, p]));
+    const likeCounts = new Map();
+    (likesRes.data || []).forEach(x => likeCounts.set(x.post_id, (likeCounts.get(x.post_id) || 0) + 1));
+    const commentCounts = new Map();
+    (commentsRes.data || []).forEach(x => commentCounts.set(x.post_id, (commentCounts.get(x.post_id) || 0) + 1));
+    setLiked((myLikesRes.data || []).map(x => x.post_id));
+    setPosts((postRows || []).map(p => {
+      const author = profileMap.get(p.user_id);
+      const name = author?.display_name || author?.username || "usuário";
+      return { ...p, username: name, handle: "@" + (author?.username || "usuario"), avatar: (name[0] || "?").toUpperCase(), avatarUrl: author?.avatar_url, likes: likeCounts.get(p.id) || 0, comments: commentCounts.get(p.id) || 0 };
+    }));
+    setLoading(false);
+  }
+
+  useEffect(() => { loadFeed(); }, [user.id]);
+
+  async function publish() {
+    const content = draft.trim();
+    if (!content || publishing) return;
+    setPublishing(true);
+    const { error } = await supabase.from("papo_posts").insert({ user_id: user.id, content, topic: "Geral" });
+    setPublishing(false);
+    if (error) { setNotice("Não foi possível publicar. Tente novamente."); return; }
     setDraft("");
-    setNotice("Publicação adicionada nesta prévia.");
-    setTimeout(() => setNotice(""), 2600);
+    setNotice("Publicação enviada.");
+    await loadFeed();
+    window.setTimeout(() => setNotice(""), 2500);
+  }
+
+  async function toggleLike(post) {
+    const wasLiked = liked.includes(post.id);
+    setLiked(current => wasLiked ? current.filter(id => id !== post.id) : [...current, post.id]);
+    setPosts(current => current.map(p => p.id === post.id ? { ...p, likes: p.likes + (wasLiked ? -1 : 1) } : p));
+    const result = wasLiked
+      ? await supabase.from("papo_likes").delete().eq("post_id", post.id).eq("user_id", user.id)
+      : await supabase.from("papo_likes").insert({ post_id: post.id, user_id: user.id });
+    if (result.error) { await loadFeed(); setNotice("Não foi possível atualizar a curtida."); }
   }
 
   return (
@@ -110,33 +144,33 @@ function Feed({ onLogout }) {
         <nav className="side-nav">
           <button className="selected"><Compass size={19} /> Início</button>
           <button onClick={() => setActive("Explorar")}><Search size={19} /> Explorar</button>
-          <button onClick={() => setNotice("As notificações estarão disponíveis na próxima etapa.")}><Bell size={19} /> Notificações</button>
-          <button onClick={() => setNotice("O perfil estará disponível na próxima etapa.")}><UserRound size={19} /> Perfil</button>
+          <button onClick={() => setNotice("As notificações estarão disponíveis em uma próxima atualização.")}><Bell size={19} /> Notificações</button>
+          <button onClick={() => setNotice("Edição de perfil estará disponível em uma próxima atualização.")}><UserRound size={19} /> Perfil</button>
         </nav>
-        <div className="sidebar-bottom"><div className="mini-profile"><div className="avatar lavender">V</div><div><strong>voce</strong><span>@voce</span></div><button onClick={onLogout} aria-label="Sair"><LogOut size={17} /></button></div></div>
+        <div className="sidebar-bottom"><div className="mini-profile"><div className="avatar lavender">{username[0]?.toUpperCase()}</div><div><strong>{username}</strong><span>@{username}</span></div><button onClick={onLogout} aria-label="Sair"><LogOut size={17} /></button></div></div>
       </aside>
       <main className="feed-main">
         <header className="feed-header"><div><span className="eyebrow">SEU ESPAÇO</span><h1>Início</h1></div><div className="mobile-brand"><Brand small /></div><div className="header-search"><Search size={17} /><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Pesquisar no Papo" /></div></header>
         <div className="feed-tabs">{["Para você", "Seguindo", "Recentes"].map(t => <button key={t} className={active === t ? "active" : ""} onClick={() => setActive(t)}>{t}</button>)}</div>
         <section className="composer">
-          <div className="avatar lavender">V</div>
-          <div className="composer-body"><textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder="O que está passando pela sua cabeça?" maxLength={500} /><div className="composer-actions"><span>{draft.length}/500</span><button className="post-button" onClick={publish} disabled={!draft.trim()}><Plus size={16} /> Publicar</button></div></div>
+          <div className="avatar lavender">{username[0]?.toUpperCase()}</div>
+          <div className="composer-body"><textarea value={draft} onChange={e => setDraft(e.target.value)} placeholder="O que está passando pela sua cabeça?" maxLength={500} /><div className="composer-actions"><span>{draft.length}/500</span><button className="post-button" onClick={publish} disabled={!draft.trim() || publishing}><Plus size={16} /> {publishing ? "Enviando..." : "Publicar"}</button></div></div>
         </section>
         {notice && <div className="toast">{notice}</div>}
         <section className="post-list">
-          {visible.map(post => <article className="post" key={post.id}>
-            <div className={`avatar ${post.tone}`}>{post.avatar}</div>
+          {loading ? <div className="empty-state">Carregando conversas...</div> : visible.map(post => <article className="post" key={post.id}>
+            {post.avatarUrl ? <img className="avatar" src={post.avatarUrl} alt="" /> : <div className="avatar lavender">{post.avatar}</div>}
             <div className="post-content">
-              <div className="post-meta"><strong>{post.user}</strong><span>{post.handle}</span><i>·</i><span>{post.time}</span><button aria-label="Mais opções"><MoreHorizontal size={19} /></button></div>
-              <p>{post.text}</p>
+              <div className="post-meta"><strong>{post.username}</strong><span>{post.handle}</span><i>·</i><span>{new Date(post.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</span><button aria-label="Mais opções"><MoreHorizontal size={19} /></button></div>
+              <p>{post.content}</p>
               <span className="topic-pill">{post.topic}</span>
-              <div className="post-actions"><button className={liked.includes(post.id) ? "liked" : ""} onClick={() => setLiked(a => a.includes(post.id) ? a.filter(x => x !== post.id) : [...a, post.id])}><Heart size={17} fill={liked.includes(post.id) ? "currentColor" : "none"} /> {post.likes + (liked.includes(post.id) ? 1 : 0)}</button><button><MessageCircle size={17} /> {post.comments}</button><button><Send size={16} /></button></div>
+              <div className="post-actions"><button className={liked.includes(post.id) ? "liked" : ""} onClick={() => toggleLike(post)}><Heart size={17} fill={liked.includes(post.id) ? "currentColor" : "none"} /> {post.likes}</button><button onClick={() => setNotice("Comentários serão liberados na próxima atualização.")}><MessageCircle size={17} /> {post.comments}</button><button onClick={() => navigator.clipboard?.writeText(window.location.href + "#post-" + post.id)} aria-label="Compartilhar"><Send size={16} /></button></div>
             </div>
           </article>)}
-          {visible.length === 0 && <div className="empty-state">Nenhuma publicação encontrada.</div>}
+          {!loading && visible.length === 0 && <div className="empty-state">{search ? "Nenhuma publicação encontrada." : "Ainda não há publicações. Comece a conversa."}</div>}
         </section>
       </main>
-      <aside className="right-rail"><div className="rail-card"><span className="eyebrow">EM ALTA</span><h3>Conversas do momento</h3>{["Música que marcou você", "Filmes para ver no fim de semana", "Pequenas coisas do dia"].map((x, i) => <button key={x} className="trend-row" onClick={() => setSearch(x.split(" ")[0])}><span>0{i + 1}</span>{x}<ArrowRight size={15} /></button>)}</div><div className="rail-note"><Sparkles size={16} /> Um bom papo pode começar com qualquer coisa.</div></aside>
+      <aside className="right-rail"><div className="rail-card"><span className="eyebrow">PAPO</span><h3>Um espaço para conversar</h3><p style={{ color: "#858392", fontSize: 11, lineHeight: 1.6 }}>Compartilhe ideias, conheça pessoas e participe das conversas.</p></div><div className="rail-note"><Sparkles size={16} /> Um bom papo pode começar com qualquer coisa.</div></aside>
     </div>
   );
 }
@@ -146,7 +180,20 @@ export default function App() {
   const [mode, setMode] = useState("login");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [signedIn, setSignedIn] = useState(false);
+  const [user, setUser] = useState(null);
+  const [checkingSession, setCheckingSession] = useState(true);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) { setCheckingSession(false); return; }
+    supabase.auth.getSession().then(({ data }) => {
+      setUser(data.session?.user ?? null);
+      setCheckingSession(false);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+    });
+    return () => listener.subscription.unsubscribe();
+  }, []);
 
   function continueIntro() {
     sessionStorage.setItem("papo_intro_seen", "1");
@@ -155,21 +202,45 @@ export default function App() {
 
   async function submitAuth({ username, password, mode: action }) {
     setError("");
-    if (!/^[a-zA-Z0-9_]{3,20}$/.test(username)) {
+    if (!/^[a-z0-9_]{3,20}$/.test(username)) {
       setError("Use de 3 a 20 caracteres: letras, números ou _.");
       return;
     }
-    if (password.length < 8) {
-      setError("A senha precisa ter pelo menos 8 caracteres.");
+    if (password.length < 8 || new TextEncoder().encode(password).length > 72) {
+      setError("A senha deve ter entre 8 e 72 bytes.");
+      return;
+    }
+    if (!isSupabaseConfigured) {
+      setError("Servidor ainda não configurado nesta versão.");
       return;
     }
     setBusy(true);
-    await new Promise(resolve => setTimeout(resolve, 350));
-    setBusy(false);
-    setError("A autenticação ainda está sendo conectada ao servidor. Nenhuma senha foi armazenada.");
+    try {
+      const email = username + "@papo.invalid";
+      if (action === "register") {
+        const { data, error: registerError } = await supabase.functions.invoke("papo-register", { body: { username, password } });
+        if (registerError || data?.error) throw new Error(data?.error || registerError.message || "Não foi possível criar a conta.");
+      }
+      const { error: loginError } = await supabase.auth.signInWithPassword({ email, password });
+      if (loginError) throw new Error(action === "register" ? "Conta criada, mas não foi possível entrar. Tente fazer login." : "Usuário ou senha incorretos.");
+      sessionStorage.setItem("papo_intro_seen", "1");
+    } catch (e) {
+      setError(e.message || "Ocorreu um erro. Tente novamente.");
+    } finally {
+      setBusy(false);
+    }
   }
 
+  async function logout() {
+    await supabase.auth.signOut();
+    setUser(null);
+    setMode("login");
+    setError("");
+    setScreen("auth");
+  }
+
+  if (checkingSession) return <main className="intro-screen"><Brand /><div className="empty-state">Carregando...</div></main>;
+  if (user) return <Feed user={user} onLogout={logout} />;
   if (screen === "intro") return <Intro onContinue={continueIntro} />;
-  if (signedIn) return <Feed onLogout={() => setSignedIn(false)} />;
   return <Auth mode={mode} setMode={m => { setMode(m); setError(""); }} onSubmit={submitAuth} error={error} busy={busy} />;
 }
