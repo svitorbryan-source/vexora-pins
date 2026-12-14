@@ -1289,8 +1289,40 @@ export default function VexoraPins() {
   // ==========================================
   return (
     <div className="min-h-screen bg-[#08080A] text-white flex flex-col">
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#08080A]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-[1680px] items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2">
+      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#08080A]/95 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[1680px] items-center justify-between px-4 py-3 md:hidden">
+          <button type="button" onClick={() => { setActiveTab("home"); setSelectedCategory("Tudo"); setSearchQuery(""); setDebouncedQuery(""); }} className="flex items-center gap-2.5">
+            <VexoraBrandMark size={34} />
+            <span className="text-[21px] font-extrabold tracking-tight">Vexora<span className="text-[#FF2442]">.</span></span>
+          </button>
+          <div className="flex items-center gap-4">
+            <button type="button" onClick={() => setCreateOpen(true)} aria-label="Criar pin" className="rounded-full p-1 text-white"><Plus className="h-7 w-7" /></button>
+            <button type="button" onClick={() => setActiveTab("notifications")} aria-label="Notificações" className="relative rounded-full p-1 text-white"><Bell className="h-6 w-6" />{notifications.some((n) => n.unread) && <span className="absolute right-0 top-0 h-2 w-2 rounded-full bg-[#E60023]" />}</button>
+          </div>
+        </div>
+        {(activeTab === "home" || activeTab === "explore") && (
+          <div className="md:hidden">
+            <div className="flex items-center gap-6 overflow-x-auto px-5 pb-2 no-scrollbar">
+              {["Tudo", "Fotografia", "Moda", "Natureza", "Arte", "Arquitetura"].map((category) => (
+                <button key={category} type="button" onClick={() => { setSelectedCategory(category); setActiveTab("home"); }} className={`relative shrink-0 pb-1.5 text-[15px] font-semibold transition ${selectedCategory === category ? "text-white" : "text-white/65"}`}>
+                  {category}
+                  {selectedCategory === category && <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-white" />}
+                </button>
+              ))}
+            </div>
+            {activeTab === "explore" && (
+              <form onSubmit={handleSearchSubmit} className="px-4 pb-3">
+                <div className="flex items-center gap-2 rounded-full bg-[#252529] px-4 py-3">
+                  <Search className="h-4 w-4 shrink-0 text-white/55" />
+                  <input ref={searchInputRef} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Pesquisar ideias" className="w-full bg-transparent text-sm text-white outline-none placeholder:text-white/45" />
+                  {searchQuery && <button type="button" onClick={() => { setSearchQuery(""); setDebouncedQuery(""); }}><X className="h-4 w-4 text-white/60" /></button>}
+                </div>
+              </form>
+            )}
+          </div>
+        )}
+
+        <div className="hidden md:flex mx-auto max-w-[1680px] items-center gap-2 sm:gap-3 px-3 sm:px-5 py-2">
           <button
             type="button"
             onClick={() => {
@@ -1462,7 +1494,7 @@ export default function VexoraPins() {
         </div>
 
         {(activeTab === "home" || activeTab === "explore") && (
-          <div className="border-t border-white/[0.06] bg-[#08080A]/75">
+          <div className="hidden md:block border-t border-white/[0.06] bg-[#08080A]/75">
             <div className="mx-auto flex max-w-[1680px] items-center justify-between gap-2 px-3 sm:px-5 py-1.5 overflow-x-auto no-scrollbar">
               <div className="shrink-0">
                 <select
@@ -1608,7 +1640,7 @@ export default function VexoraPins() {
                     <article
                       key={pin.id}
                       onDoubleClick={() => toggleLikePin(pin.id, true)}
-                      className="group relative mb-4 break-inside-avoid rounded-2xl overflow-hidden border border-white/10 bg-[#111116] transition hover:border-white/25"
+                      className="group relative mb-3 break-inside-avoid overflow-hidden rounded-xl bg-transparent transition md:mb-4 md:rounded-2xl md:border md:border-white/10 md:bg-[#111116] md:hover:border-white/25"
                     >
                       <div
                         onClick={() => setActivePin(pin)}
@@ -1634,7 +1666,7 @@ export default function VexoraPins() {
                           </div>
                         )}
 
-                        <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
+                        <div className="absolute top-2.5 left-2.5 right-2.5 hidden items-center justify-between opacity-0 transition-opacity duration-200 sm:flex sm:group-hover:opacity-100">
                           <span className="rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-medium text-white/90 backdrop-blur-md">
                             {pin.category}
                           </span>
@@ -1655,7 +1687,7 @@ export default function VexoraPins() {
                           </button>
                         </div>
 
-                        <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-200">
+                        <div className="absolute bottom-2.5 left-2.5 right-2.5 hidden items-center justify-between opacity-0 transition-opacity duration-200 sm:flex sm:group-hover:opacity-100">
                           <span className="truncate text-xs font-medium text-white/95 drop-shadow">
                             {pin.author}
                           </span>
@@ -1681,7 +1713,7 @@ export default function VexoraPins() {
                       </div>
 
                       {showCaptions && (
-                        <div className="px-3 py-2.5 flex items-center justify-between gap-2">
+                        <div className="hidden px-3 py-2.5 items-center justify-between gap-2 md:flex">
                           <button
                             type="button"
                             onClick={() => setActivePin(pin)}
@@ -1991,14 +2023,14 @@ export default function VexoraPins() {
         )}
       </main>
 
-      <nav className="fixed bottom-4 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-[22px] border border-white/[0.08] bg-black/90 p-1.5 shadow-[0_8px_35px_rgba(0,0,0,.55)] backdrop-blur-xl lg:hidden" aria-label="Navegação principal">
-        <button type="button" onClick={() => setActiveTab("home")} aria-label="Início" title="Início" className={`flex h-14 w-14 items-center justify-center rounded-[17px] transition ${activeTab === "home" ? "bg-[#252529] text-white" : "text-white/75 hover:bg-white/10"}`}>
+      <nav className="fixed bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/[0.08] bg-[#101012]/95 px-2 py-1.5 shadow-[0_8px_35px_rgba(0,0,0,.65)] backdrop-blur-xl lg:hidden" aria-label="Navegação principal">
+        <button type="button" onClick={() => setActiveTab("home")} aria-label="Início" title="Início" className={`flex h-12 w-12 items-center justify-center rounded-full transition ${activeTab === "home" ? "bg-[#252529] text-white" : "text-white/75 hover:bg-white/10"}`}>
           <LayoutGrid className="h-6 w-6" />
         </button>
-        <button type="button" onClick={() => { setActiveTab("explore"); searchInputRef.current?.focus(); }} aria-label="Pesquisar" title="Pesquisar" className={`flex h-14 w-14 items-center justify-center rounded-[17px] transition ${activeTab === "explore" ? "bg-[#252529] text-white" : "text-white/75 hover:bg-white/10"}`}>
+        <button type="button" onClick={() => { setActiveTab("explore"); searchInputRef.current?.focus(); }} aria-label="Pesquisar" title="Pesquisar" className={`flex h-12 w-12 items-center justify-center rounded-full transition ${activeTab === "explore" ? "bg-[#252529] text-white" : "text-white/75 hover:bg-white/10"}`}>
           <Search className="h-6 w-6" />
         </button>
-        <button type="button" onClick={() => setActiveTab("profile")} aria-label="Perfil" title="Perfil" className={`flex h-14 w-14 items-center justify-center overflow-hidden rounded-[17px] transition ${activeTab === "profile" ? "bg-[#252529] ring-1 ring-white/20" : "bg-white/[0.06] hover:bg-white/10"}`}>
+        <button type="button" onClick={() => setActiveTab("profile")} aria-label="Perfil" title="Perfil" className={`flex h-12 w-12 items-center justify-center overflow-hidden rounded-full transition ${activeTab === "profile" ? "bg-[#252529] ring-1 ring-white/20" : "bg-white/[0.06] hover:bg-white/10"}`}>
           {discordAvatarUrl ? <img src={discordAvatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" /> : <User className="h-6 w-6 text-white/80" />}
         </button>
       </nav>
