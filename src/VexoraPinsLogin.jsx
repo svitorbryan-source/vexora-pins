@@ -289,6 +289,42 @@ function mapPixabayPhoto(hit, index, categoryLabel = "Fotografia") {
   };
 }
 
+function mapOpenverseImage(hit, index) {
+  const tags = Array.isArray(hit.tags)
+    ? hit.tags.map((tag) => typeof tag === "string" ? tag : tag.name).filter(Boolean).slice(0, 5)
+    : [];
+  const creator = hit.creator || "Criador Openverse";
+  const width = Number(hit.width || 0);
+  const height = Number(hit.height || 0);
+  const imageUrl = hit.url || hit.thumbnail;
+  return {
+    id: `ov-${hit.id}`,
+    title: hit.title || tags.slice(0, 2).join(" • ") || "Fotografia",
+    category: "Fotografia",
+    aspect: ASPECT_CLASSES[index % ASPECT_CLASSES.length],
+    color: null,
+    colorTag: "all",
+    likes: 0,
+    image: imageUrl,
+    previewImage: hit.thumbnail || imageUrl,
+    imageWidth: width,
+    imageHeight: height,
+    aspectRatio: width && height ? Number((width / height).toFixed(4)) : 0.75,
+    author: creator,
+    authorHandle: `@${String(creator).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 14)}`,
+    authorAvatar: "",
+    description: `Imagem do Openverse • Licença: ${hit.license || "consulte a fonte"} • Verifique os termos antes de reutilizar.`,
+    tags,
+    trendingScore: 65,
+    createdAt: hit.indexed_on ? new Date(hit.indexed_on).getTime() : 0,
+    source: "openverse",
+    externalUrl: hit.foreign_landing_url || hit.detail_url || "",
+    license: hit.license || "",
+    licenseUrl: hit.license_url || "",
+    creatorUrl: hit.creator_url || "",
+  };
+}
+
 function mapSupabasePin(row) {
   return {
     id: String(row.id),
@@ -616,84 +652,125 @@ export default function VexoraPins() {
     };
   }, [fetchSupabasePins, syncUserSupabaseData]);
 
-  // Buscar fotos reais na API do Pixabay
+  // Busca ampliada: Pixabay + Openverse (catálogo de imagens abertas).
   const fetchPixabayPage = useCallback(
     async ({ pageToLoad = 1, append = false, customQuery = "", category = "Tudo" }) => {
-      if (!PIXABAY_API_KEY) {
+      const query = customQuery.trim();
+      if (!PIXABAY_API_KEY && !query) {
         setPixabayError("Busca indisponível no momento.");
         setPixabayHasMore(false);
         return;
       }
 
-      // Cada nova busca invalida respostas antigas para evitar que resultados
-      // de uma pesquisa anterior sobrescrevam a pesquisa atual.
-      const requestId = append
-        ? pixabayRequestRef.current
-        : ++pixabayRequestRef.current;
-
+      const requestId = append ? pixabayRequestRef.current : ++pixabayRequestRef.current;
       setPixabayLoading(true);
       setPixabayError("");
 
       try {
-        const q =
-          customQuery.trim() ||
-          CATEGORY_QUERIES[category] ||
-          CATEGORY_QUERIES.Tudo;
-
-        const params = new URLSearchParams({
-          key: PIXABAY_API_KEY,
-          q,
-          lang: "pt",
-          image_type: "photo",
-          min_width: "640",
-          min_height: "480",
-          order: "popular",
-          per_page: "24",
-          page: String(pageToLoad),
-          safesearch: "true",
-        });
-        const res = await fetch(`https://pixabay.com/api/?${params.toString()}`);
-
-        if (!res.ok) {
-          throw new Error(`Pixabay respondeu HTTP ${res.status}`);
+        const tasks = [];
+        if (PIXABAY_API_KEY) {
+          const pixabayParams = new URLSearchParams({
+            key: PIXABAY_API_KEY,
+            q: query || CATEGORY_QUERIES[category] || CATEGORY_QUERIES.Tudo,
+            lang: "pt",
+            image_type: "photo",
+            min_width: "640",
+            min_height: "480",
+            order: "popular",
+            per_page: "24",
+            page: String(pageToLoad),
+            safesearch: "true",
+          });
+          tasks.push(
+            fetch(`https://pixabay.com/api/?${pixabayParams.toString()}`).then(async (res) => {
+              if (!res.ok) throw new Error(`Pixabay HTTP ${res.status}`);
+              const data = await res.json();
+              if (data?.error) throw new Error(data.error);
+              const hits = Array.isArray(data.hits) ? data.hits : [];
+              return {
+                provider: "pixabay",
+                pins: hits.filter((hit) => hit.largeImageURL || hit.webformatURL)
+                  .map((hit, idx) => mapPixabayPhoto(hit, (pageToLoad - 1) * 24 + idx, "Fotografia")),
+                hasMore: hits.length === 24,
+              };
+            })
+          );
         }
 
-        const data = await res.json();
-        if (data?.error) {
-          throw new Error(data.error);
-        }
-
-        const hits = Array.isArray(data.hits) ? data.hits : [];
-        const mapped = hits
-          .filter((hit) => hit.largeImageURL || hit.webformatURL)
-          .map((hit, idx) =>
-            mapPixabayPhoto(
-              hit,
-              (pageToLoad - 1) * 24 + idx,
-              category === "Tudo" ? "Fotografia" : category
-            )
+        if (query) {
+          const openverseParams = new URLSearchParams({
+            q: query.slice(0, 200),
+            page: String(pageToLoad),
+            page_size: "20",
+            mature: "false",
+          });
+          tasks.push(
+            fetch(`https://api.openverse.org/v1/images/?${openverseParams.toString()}`).then(async (res) => {
+              if (!res.ok) throw new Error(`Openverse HTTP ${res.status}`);
+              const data = await res.json();
+              const results = Array.isArray(data.results) ? data.results : [];
+              return {
+                provider: "openverse",
+                pins: results.filter((hit) => hit.url || hit.thumbnail)
+                  .map((hit, idx) => mapOpenverseImage(hit, (pageToLoad - 1) * 20 + idx)),
+                hasMore: pageToLoad < Number(data.page_count || 1),
+              };
+            })
           );
 
-        // Ignora respostas de buscas que já foram substituídas.
+          // Quando a busca parece um nome de perfil, tenta também o campo de criador.
+          if (!/\s/.test(query) && query.length >= 3) {
+            const creatorParams = new URLSearchParams({
+              creator: query.slice(0, 200),
+              page: String(pageToLoad),
+              page_size: "20",
+              mature: "false",
+            });
+            tasks.push(
+              fetch(`https://api.openverse.org/v1/images/?${creatorParams.toString()}`).then(async (res) => {
+                if (!res.ok) throw new Error(`Openverse creator HTTP ${res.status}`);
+                const data = await res.json();
+                const results = Array.isArray(data.results) ? data.results : [];
+                return {
+                  provider: "openverse-creator",
+                  pins: results.filter((hit) => hit.url || hit.thumbnail)
+                    .map((hit, idx) => mapOpenverseImage(hit, (pageToLoad - 1) * 20 + idx)),
+                  hasMore: pageToLoad < Number(data.page_count || 1),
+                };
+              })
+            );
+          }
+        }
+
+        const settled = await Promise.allSettled(tasks);
         if (requestId !== pixabayRequestRef.current) return;
+        const successful = settled.filter((item) => item.status === "fulfilled").map((item) => item.value);
+        const failures = settled.filter((item) => item.status === "rejected");
+        const merged = successful.flatMap((item) => item.pins);
+        const unique = Array.from(new Map(merged.map((pin) => [pin.id, pin])).values());
+
+        if (successful.length === 0 && failures.length > 0) {
+          throw failures[0].reason || new Error("Todos os provedores de busca falharam.");
+        }
 
         setPixabayPins((prev) => {
-          if (!append) return mapped;
-          const existingIds = new Set(prev.map((pin) => pin.id));
-          return [...prev, ...mapped.filter((pin) => !existingIds.has(pin.id))];
+          if (!append) return unique;
+          const ids = new Set(prev.map((pin) => pin.id));
+          return [...prev, ...unique.filter((pin) => !ids.has(pin.id))];
         });
         setPixabayPage(pageToLoad);
-        setPixabayHasMore(hits.length === 24 && pageToLoad < 6);
+        setPixabayHasMore(successful.some((item) => item.hasMore) && pageToLoad < 6);
+        if (unique.length === 0 && failures.length === settled.length) {
+          setPixabayError("Os catálogos de imagens não responderam. Tente novamente.");
+        }
       } catch (error) {
         if (requestId === pixabayRequestRef.current) {
-          console.error("Erro ao buscar imagens no Pixabay:", error);
-          setPixabayError("Não foi possível carregar os resultados. Tente novamente.");
+          console.error("Erro ao buscar imagens:", error);
+          setPixabayError("Não foi possível consultar os catálogos de imagens. Tente novamente.");
           setPixabayHasMore(false);
         }
       } finally {
-        if (requestId === pixabayRequestRef.current) {
-          setPixabayLoading(false);
-        }
+        if (requestId === pixabayRequestRef.current) setPixabayLoading(false);
       }
     },
     []
