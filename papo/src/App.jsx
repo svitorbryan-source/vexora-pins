@@ -21,7 +21,7 @@ function PostCard({post,user,liked,onLike,onComments,onReport,onDelete,onProfile
 }
 function Feed({user,onLogout}) {
  const [posts,setPosts]=useState([]),[profile,setProfile]=useState(null),[draft,setDraft]=useState(""),[topic,setTopic]=useState("Geral"),[liked,setLiked]=useState([]),[following,setFollowing]=useState([]);
- const [active,setActive]=useState("Para você"),[section,setSection]=useState("Início"),[search,setSearch]=useState(""),[notice,setNotice]=useState(""),[loading,setLoading]=useState(true),[publishing,setPublishing]=useState(false);
+ const [active,setActive]=useState("Para você"),[section,setSection]=useState("Início"),[search,setSearch]=useState(""),[mobileSearch,setMobileSearch]=useState(false),[notice,setNotice]=useState(""),[loading,setLoading]=useState(true),[publishing,setPublishing]=useState(false);
  const [commentsFor,setCommentsFor]=useState(null),[comments,setComments]=useState([]),[commentDraft,setCommentDraft]=useState(""),[commentBusy,setCommentBusy]=useState(false);
  const [notifications,setNotifications]=useState([]),[unread,setUnread]=useState(0),[people,setPeople]=useState([]),[selectedProfile,setSelectedProfile]=useState(null);
  const [editProfile,setEditProfile]=useState(false),[displayName,setDisplayName]=useState(""),[bio,setBio]=useState(""),[reportTarget,setReportTarget]=useState(null),[reportReason,setReportReason]=useState("spam"),[reportDetails,setReportDetails]=useState("");
