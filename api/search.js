@@ -64,17 +64,19 @@ export default async function handler(req, res) {
   };
 
   try {
-    const photoParams = new URLSearchParams({ query, page: String(page), per_page: "24", order_by: "relevant", content_filter: "high" });
-    const photosPromise = request(`/search/photos?${photoParams.toString()}`);
+    const compactQuery = query.replace(/^@/, "").replace(/[\\s._-]+/g, "");
+    const photoQueries = [...new Set([query, compactQuery].filter(Boolean))];
+    const photoDatas = await Promise.all(photoQueries.map((term) => {
+      const photoParams = new URLSearchParams({ query: term, page: String(page), per_page: "24", order_by: "relevant", content_filter: "high" });
+      return request(`/search/photos?${photoParams.toString()}`);
+    }));
 
-    // Pesquisa por criadores para termos que podem ser nomes de usuário.
-    const userParams = new URLSearchParams({ query, page: "1", per_page: "12" });
-    const usersPromise = request(`/search/users?${userParams.toString()}`);
-
-    const [photoData, userData] = await Promise.all([photosPromise, usersPromise]);
+    // Pesquisa por criadores usando a forma original e o nome sem espaços.
+    const userParams = new URLSearchParams({ query: compactQuery || query, page: "1", per_page: "12" });
+    const userData = await request(`/search/users?${userParams.toString()}`);
     const creators = (userData.results || []).map(mapUser);
-    const normalized = query.replace(/^@/, "").toLowerCase();
-    const exactUsers = (userData.results || []).filter((user) => user.username?.toLowerCase() === normalized);
+    const normalized = compactQuery.toLowerCase();
+    const exactUsers = (userData.results || []).filter((user) => user.username?.replace(/[\\s._-]+/g, "").toLowerCase() === normalized);
     let creatorPhotos = [];
     if (exactUsers.length) {
       const photoLists = await Promise.allSettled(
@@ -83,14 +85,14 @@ export default async function handler(req, res) {
       creatorPhotos = photoLists.flatMap((result) => result.status === "fulfilled" ? result.value.map(mapPhoto) : []);
     }
 
-    const photos = (photoData.results || []).map(mapPhoto);
+    const photos = Array.from(new Map(photoDatas.flatMap((data) => data.results || []).map((photo) => [photo.id, photo])).values()).map(mapPhoto);
     return res.status(200).json({
       configured: true,
       photos,
       creators,
       creatorPhotos,
-      total: Number(photoData.total || 0),
-      totalPages: Number(photoData.total_pages || 0),
+      total: photoDatas.reduce((sum, data) => sum + Number(data.total || 0), 0),
+      totalPages: Math.max(0, ...photoDatas.map((data) => Number(data.total_pages || 0))),
       page,
     });
   } catch (error) {
