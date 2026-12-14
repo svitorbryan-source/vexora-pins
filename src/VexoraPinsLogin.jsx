@@ -1215,7 +1215,7 @@ export default function VexoraPins() {
       if (selectedCategory !== "Tudo" && pin.category !== selectedCategory) {
         return false;
       }
-      if (q && pin.source !== "pixabay") {
+      if (q && !["pixabay", "openverse"].includes(pin.source)) {
         return false;
       }
       if (!q && selectedColor !== "all" && pin.colorTag !== selectedColor) {
