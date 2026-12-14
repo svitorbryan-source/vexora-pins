@@ -325,6 +325,35 @@ function mapOpenverseImage(hit, index) {
   };
 }
 
+function mapUnsplashPhoto(photo, index) {
+  const ratio = photo.width && photo.height ? Number((photo.width / photo.height).toFixed(4)) : 0.75;
+  return {
+    id: photo.id,
+    title: photo.title || "Fotografia",
+    category: "Fotografia",
+    aspect: ASPECT_CLASSES[index % ASPECT_CLASSES.length],
+    color: photo.color || null,
+    colorTag: "all",
+    likes: 0,
+    image: photo.image,
+    previewImage: photo.previewImage || photo.image,
+    imageWidth: photo.width,
+    imageHeight: photo.height,
+    aspectRatio: ratio,
+    author: photo.author,
+    authorHandle: photo.authorHandle,
+    authorAvatar: photo.authorAvatar,
+    description: photo.description,
+    tags: [],
+    trendingScore: 70,
+    createdAt: photo.createdAt || 0,
+    source: "unsplash",
+    externalUrl: photo.externalUrl,
+    creatorUrl: photo.creatorUrl,
+    license: photo.license,
+  };
+}
+
 function mapSupabasePin(row) {
   return {
     id: String(row.id),
@@ -414,6 +443,7 @@ export default function VexoraPins() {
   // 3. Dados ao vivo (Supabase + Pixabay + Curadoria base)
   const [communityPins, setCommunityPins] = useState([]);
   const [pixabayPins, setPixabayPins] = useState([]);
+  const [creatorResults, setCreatorResults] = useState([]);
   const [pixabayPage, setPixabayPage] = useState(1);
   const [pixabayLoading, setPixabayLoading] = useState(false);
   const [pixabayError, setPixabayError] = useState("");
@@ -652,24 +682,26 @@ export default function VexoraPins() {
     };
   }, [fetchSupabasePins, syncUserSupabaseData]);
 
-  // Busca ampliada: Pixabay + Openverse (catálogo de imagens abertas).
+  // Busca unificada: Pixabay, Openverse e Unsplash (fotos + criadores).
   const fetchPixabayPage = useCallback(
     async ({ pageToLoad = 1, append = false, customQuery = "", category = "Tudo" }) => {
       const query = customQuery.trim();
-      if (!PIXABAY_API_KEY && !query) {
-        setPixabayError("Busca indisponível no momento.");
+      const requestId = append ? pixabayRequestRef.current : ++pixabayRequestRef.current;
+      if (!query && !PIXABAY_API_KEY) {
+        setPixabayPins([]);
+        setCreatorResults([]);
+        setPixabayLoading(false);
         setPixabayHasMore(false);
         return;
       }
 
-      const requestId = append ? pixabayRequestRef.current : ++pixabayRequestRef.current;
       setPixabayLoading(true);
       setPixabayError("");
 
       try {
         const tasks = [];
         if (PIXABAY_API_KEY) {
-          const pixabayParams = new URLSearchParams({
+          const params = new URLSearchParams({
             key: PIXABAY_API_KEY,
             q: query || CATEGORY_QUERIES[category] || CATEGORY_QUERIES.Tudo,
             lang: "pt",
@@ -681,20 +713,19 @@ export default function VexoraPins() {
             page: String(pageToLoad),
             safesearch: "true",
           });
-          tasks.push(
-            fetch(`https://pixabay.com/api/?${pixabayParams.toString()}`).then(async (res) => {
-              if (!res.ok) throw new Error(`Pixabay HTTP ${res.status}`);
-              const data = await res.json();
-              if (data?.error) throw new Error(data.error);
-              const hits = Array.isArray(data.hits) ? data.hits : [];
-              return {
-                provider: "pixabay",
-                pins: hits.filter((hit) => hit.largeImageURL || hit.webformatURL)
-                  .map((hit, idx) => mapPixabayPhoto(hit, (pageToLoad - 1) * 24 + idx, "Fotografia")),
-                hasMore: hits.length === 24,
-              };
-            })
-          );
+          tasks.push(fetch(`https://pixabay.com/api/?${params.toString()}`).then(async (res) => {
+            if (!res.ok) throw new Error(`Pixabay HTTP ${res.status}`);
+            const data = await res.json();
+            if (data?.error) throw new Error(data.error);
+            const hits = Array.isArray(data.hits) ? data.hits : [];
+            return {
+              provider: "pixabay",
+              pins: hits.filter((hit) => hit.largeImageURL || hit.webformatURL)
+                .map((hit, idx) => mapPixabayPhoto(hit, (pageToLoad - 1) * 24 + idx, "Fotografia")),
+              creators: [],
+              hasMore: hits.length === 24,
+            };
+          }));
         }
 
         if (query) {
@@ -704,41 +735,52 @@ export default function VexoraPins() {
             page_size: "20",
             mature: "false",
           });
-          tasks.push(
-            fetch(`https://api.openverse.org/v1/images/?${openverseParams.toString()}`).then(async (res) => {
-              if (!res.ok) throw new Error(`Openverse HTTP ${res.status}`);
-              const data = await res.json();
-              const results = Array.isArray(data.results) ? data.results : [];
-              return {
-                provider: "openverse",
-                pins: results.filter((hit) => hit.url || hit.thumbnail)
-                  .map((hit, idx) => mapOpenverseImage(hit, (pageToLoad - 1) * 20 + idx)),
-                hasMore: pageToLoad < Number(data.page_count || 1),
-              };
-            })
-          );
+          tasks.push(fetch(`https://api.openverse.org/v1/images/?${openverseParams.toString()}`).then(async (res) => {
+            if (!res.ok) throw new Error(`Openverse HTTP ${res.status}`);
+            const data = await res.json();
+            const results = Array.isArray(data.results) ? data.results : [];
+            return {
+              provider: "openverse",
+              pins: results.filter((hit) => hit.url || hit.thumbnail)
+                .map((hit, idx) => mapOpenverseImage(hit, (pageToLoad - 1) * 20 + idx)),
+              creators: [],
+              hasMore: pageToLoad < Number(data.page_count || 1),
+            };
+          }));
 
-          // Quando a busca parece um nome de perfil, tenta também o campo de criador.
-          if (!/\s/.test(query) && query.length >= 3) {
+          // Unsplash: fotos relevantes e pesquisa de criadores/perfis.
+          tasks.push(fetch(`/api/search?q=${encodeURIComponent(query)}&page=${pageToLoad}`).then(async (res) => {
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || `Unsplash HTTP ${res.status}`);
+            const photos = [...(data.photos || []), ...(data.creatorPhotos || [])];
+            return {
+              provider: "unsplash",
+              pins: photos.map((photo, idx) => mapUnsplashPhoto(photo, idx)),
+              creators: data.creators || [],
+              hasMore: pageToLoad < Number(data.totalPages || 0),
+            };
+          }));
+
+          // Openverse também procura pelo campo de autor para nomes curtos.
+          if (!/\\s/.test(query) && query.length >= 3) {
             const creatorParams = new URLSearchParams({
               creator: query.slice(0, 200),
               page: String(pageToLoad),
               page_size: "20",
               mature: "false",
             });
-            tasks.push(
-              fetch(`https://api.openverse.org/v1/images/?${creatorParams.toString()}`).then(async (res) => {
-                if (!res.ok) throw new Error(`Openverse creator HTTP ${res.status}`);
-                const data = await res.json();
-                const results = Array.isArray(data.results) ? data.results : [];
-                return {
-                  provider: "openverse-creator",
-                  pins: results.filter((hit) => hit.url || hit.thumbnail)
-                    .map((hit, idx) => mapOpenverseImage(hit, (pageToLoad - 1) * 20 + idx)),
-                  hasMore: pageToLoad < Number(data.page_count || 1),
-                };
-              })
-            );
+            tasks.push(fetch(`https://api.openverse.org/v1/images/?${creatorParams.toString()}`).then(async (res) => {
+              if (!res.ok) throw new Error(`Openverse creator HTTP ${res.status}`);
+              const data = await res.json();
+              const results = Array.isArray(data.results) ? data.results : [];
+              return {
+                provider: "openverse-creator",
+                pins: results.filter((hit) => hit.url || hit.thumbnail)
+                  .map((hit, idx) => mapOpenverseImage(hit, (pageToLoad - 1) * 20 + idx)),
+                creators: [],
+                hasMore: pageToLoad < Number(data.page_count || 1),
+              };
+            }));
           }
         }
 
@@ -748,9 +790,10 @@ export default function VexoraPins() {
         const failures = settled.filter((item) => item.status === "rejected");
         const merged = successful.flatMap((item) => item.pins);
         const unique = Array.from(new Map(merged.map((pin) => [pin.id, pin])).values());
+        const creators = Array.from(new Map(successful.flatMap((item) => item.creators || []).map((creator) => [creator.id, creator])).values());
 
         if (successful.length === 0 && failures.length > 0) {
-          throw failures[0].reason || new Error("Todos os provedores de busca falharam.");
+          throw failures[0].reason || new Error("Todos os provedores falharam.");
         }
 
         setPixabayPins((prev) => {
@@ -758,15 +801,16 @@ export default function VexoraPins() {
           const ids = new Set(prev.map((pin) => pin.id));
           return [...prev, ...unique.filter((pin) => !ids.has(pin.id))];
         });
+        setCreatorResults(append ? (prev => [...new Map([...prev, ...creators].map((creator) => [creator.id, creator])).values()]) : creators);
         setPixabayPage(pageToLoad);
         setPixabayHasMore(successful.some((item) => item.hasMore) && pageToLoad < 6);
-        if (unique.length === 0 && failures.length === settled.length) {
-          setPixabayError("Os catálogos de imagens não responderam. Tente novamente.");
+        if (unique.length === 0 && creators.length === 0 && failures.length === settled.length) {
+          setPixabayError("Os serviços de busca não responderam. Tente novamente.");
         }
       } catch (error) {
         if (requestId === pixabayRequestRef.current) {
           console.error("Erro ao buscar imagens:", error);
-          setPixabayError("Não foi possível consultar os catálogos de imagens. Tente novamente.");
+          setPixabayError("Não foi possível consultar os serviços de busca. Tente novamente.");
           setPixabayHasMore(false);
         }
       } finally {
@@ -776,9 +820,8 @@ export default function VexoraPins() {
     []
   );
 
-  // Recarregar Pixabay quando muda categoria ou busca
+  // Openverse e Unsplash também funcionam quando a chave Pixabay não está configurada.
   useEffect(() => {
-    if (!PIXABAY_API_KEY) return;
     fetchPixabayPage({
       pageToLoad: 1,
       append: false,
@@ -839,7 +882,7 @@ export default function VexoraPins() {
   // Observer para scroll infinito (carrega próxima página do Pixabay)
   useEffect(() => {
     const el = loadMoreRef.current;
-    if (!el || !PIXABAY_API_KEY || !pixabayHasMore) return;
+    if (!el || !pixabayHasMore) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -1215,7 +1258,7 @@ export default function VexoraPins() {
       if (selectedCategory !== "Tudo" && pin.category !== selectedCategory) {
         return false;
       }
-      if (q && !["pixabay", "openverse"].includes(pin.source)) {
+      if (q && !["pixabay", "openverse", "unsplash"].includes(pin.source)) {
         return false;
       }
       if (!q && selectedColor !== "all" && pin.colorTag !== selectedColor) {
@@ -1672,6 +1715,24 @@ export default function VexoraPins() {
                 </button>
               )}
             </div>
+
+            {debouncedQuery && creatorResults.length > 0 && (
+              <section className="mb-5">
+                <h2 className="mb-3 text-sm font-semibold text-white/90">Criadores encontrados</h2>
+                <div className="flex gap-3 overflow-x-auto pb-2">
+                  {creatorResults.map((creator) => (
+                    <a key={creator.id} href={creator.attributionUrl || creator.profileUrl} target="_blank" rel="noreferrer" className="flex min-w-[190px] items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 transition hover:bg-white/[0.08]">
+                      {creator.avatar ? <img src={creator.avatar} alt="" className="h-11 w-11 rounded-full object-cover" /> : <div className="h-11 w-11 rounded-full bg-white/10" />}
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-white">{creator.name}</span>
+                        <span className="block truncate text-xs text-white/45">@{creator.username} · {creator.photos} fotos</span>
+                      </span>
+                      <ExternalLink className="ml-auto h-3.5 w-3.5 shrink-0 text-white/45" />
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {filteredPins.length === 0 && pixabayLoading ? (
               <div className="columns-2 gap-3 sm:columns-3 md:columns-4 lg:columns-5">
